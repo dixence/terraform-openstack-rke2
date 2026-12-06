@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 locals {
   rke2_service = var.is_server ? "rke2-server.service" : "rke2-agent.service"
   # the first server, made without server: (cloud-init.yaml.tpl), joins through the VIP once bootstrap is false

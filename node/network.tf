@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 # The floating IP, on the VIP from the start: before the cluster exists, the first server holds the VIP itself until
 # rke2 starts kube-vip (cloud-init.yaml.tpl, rke2-vip-claim), so that tofu reaches it through this IP to push the
 # secrets rke2 waits for. Here, not at the root, so that the push through it waits for it.

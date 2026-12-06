@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 resource "openstack_networking_network_v2" "net" {
   name                  = "${var.name}-net"
   port_security_enabled = var.security_groups

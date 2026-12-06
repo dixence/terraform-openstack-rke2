@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 resource "openstack_objectstorage_container_v1" "etcd_snapshots" {
   count = var.etcd_snapshots_in_object_store ? 1 : 0
 

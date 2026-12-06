@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 import base64
 import hashlib
 import io
@@ -42,7 +45,9 @@ def load_rke2_versions():
     return versions
 
 
-def run(cmd: list, *, cwd: Optional[Path] = None, check: bool = True) -> subprocess.CompletedProcess:
+def run(
+    cmd: list, *, cwd: Optional[Path] = None, check: bool = True
+) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, cwd=cwd, check=check, capture_output=True, text=True)
 
 
@@ -107,7 +112,7 @@ def patch_top_level_keys(patch_path: Path) -> List[str]:
     data = yaml.safe_load(patch_path.read_text())
     if not isinstance(data, dict):
         return []
-    return list(data.keys())
+    return [str(key) for key in data]
 
 
 def pick_expr(keys: List[str]) -> str:
@@ -142,25 +147,38 @@ def patch_keys_diff(
     )
 
 
-def extract_chart_values(chart_file: Path, chart_name: str, workdir: Path) -> Tuple[Path, str]:
+def member(tar: tarfile.TarFile, name: str) -> bytes:
+    f = tar.extractfile(name)
+    if f is None:
+        raise RuntimeError(f"{name} is not a file in the chart archive")
+    return f.read()
+
+
+def extract_chart_values(
+    chart_file: Path, chart_name: str, workdir: Path
+) -> Tuple[Path, str]:
     tar_path = workdir / "chart.tar"
     values_path = workdir / "values.yaml"
     chart_content = run([yq_bin(), "-r", ".spec.chartContent", str(chart_file)]).stdout
     tar_path.write_bytes(__import__("base64").b64decode(chart_content))
     with tarfile.open(tar_path, "r:gz") as tar:
-        values_path.write_bytes(tar.extractfile(f"{chart_name}/values.yaml").read())
+        values_path.write_bytes(member(tar, f"{chart_name}/values.yaml"))
     chart_yaml_path = workdir / "Chart.yaml"
     with tarfile.open(tar_path, "r:gz") as tar:
-        chart_yaml_path.write_bytes(tar.extractfile(f"{chart_name}/Chart.yaml").read())
-    chart_version = run([yq_bin(), "-r", ".version", str(chart_yaml_path)]).stdout.strip()
+        chart_yaml_path.write_bytes(member(tar, f"{chart_name}/Chart.yaml"))
+    chart_version = run(
+        [yq_bin(), "-r", ".version", str(chart_yaml_path)]
+    ).stdout.strip()
     return values_path, chart_version
 
 
 def chart_archive(chart_file: Path) -> Dict[str, bytes]:
     """Members of the chart tgz embedded in a rke2 HelmChart manifest, by name."""
     chart_content = run([yq_bin(), "-r", ".spec.chartContent", str(chart_file)]).stdout
-    with tarfile.open(fileobj=io.BytesIO(base64.b64decode(chart_content)), mode="r:gz") as tar:
-        return {m.name: tar.extractfile(m).read() for m in tar.getmembers() if m.isfile()}
+    with tarfile.open(
+        fileobj=io.BytesIO(base64.b64decode(chart_content)), mode="r:gz"
+    ) as tar:
+        return {m.name: member(tar, m.name) for m in tar.getmembers() if m.isfile()}
 
 
 def merge_patch(values_path: Path, patch_path: Path, output_path: Path) -> None:
@@ -174,4 +192,6 @@ def sha256_file(path: Path) -> str:
 
 def normalize_unified_diff(text: str) -> str:
     """Normalize blank unified-diff context lines."""
-    return "".join(" \n" if line == "\n" else line for line in text.splitlines(keepends=True))
+    return "".join(
+        " \n" if line == "\n" else line for line in text.splitlines(keepends=True)
+    )

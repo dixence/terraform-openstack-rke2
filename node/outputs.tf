@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 # the pushes: what references them comes once the node has its secrets, and again when it is rebuilt
 output "secrets" {
   value = terraform_data.secrets[*].id

@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 import os
 
 import pytest
@@ -36,7 +39,17 @@ def charts_cache(tmp_path_factory) -> dict:
         dest = tmp_path_factory.mktemp(f"charts-{tag}")
         name = f"rt-{tag}"
         run(["docker", "rm", "-f", name], check=False)
-        run(["docker", "create", "--entrypoint", "/bin/sh", "--name", name, f"rancher/rke2-runtime:{tag}"])
+        run(
+            [
+                "docker",
+                "create",
+                "--entrypoint",
+                "/bin/sh",
+                "--name",
+                name,
+                f"rancher/rke2-runtime:{tag}",
+            ]
+        )
         run(["docker", "cp", f"{name}:/charts", str(dest)])
         run(["docker", "rm", name])
         cache[version] = dest / "charts"

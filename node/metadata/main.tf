@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 # What a node says of itself and what it lets in, without any resource: its instance metadata, which a plan shows and
 # the rke2-pro CLI reads, and its config, which tofu pushes over SSH (../hooks.tf) for rke2-node-config to apply.
 # tests/cloud-init renders both too, so that the e2e serves and pushes its VMs the same.

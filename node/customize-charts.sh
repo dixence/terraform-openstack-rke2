@@ -1,4 +1,7 @@
 #!/bin/bash
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 set -euo pipefail
 shopt -s nullglob
 CHARTS_DIR="$1"

@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 locals {
   host_keys = [for i in range(var.nodes_count) : var.host_key != null ? var.host_key : {
     private = tls_private_key.host[i].private_key_openssh

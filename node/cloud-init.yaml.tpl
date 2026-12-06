@@ -375,7 +375,8 @@ write_files:
     #!/bin/bash
     set -euo pipefail
     vip=${internal_vip}
-    dev=$(ip -o -4 addr show | awk -v ip=${node_ip} '{ split($4, a, "/") } a[1] == ip { print $2; exit }')
+    # readers take all of ip's output: one leaving early kills ip with SIGPIPE, which pipefail and -e turn into a silent exit
+    dev=$(ip -o -4 addr show | awk -v ip=${node_ip} '{ split($4, a, "/") } a[1] == ip { print $2 }')
     [ -n "$dev" ] || { echo "rke2-vip-claim: no interface holds ${node_ip}" >&2; exit 1; }
     case "$1" in
       claim)
@@ -392,7 +393,7 @@ write_files:
         esac
         # a connection makes the kernel ask who has the VIP: a server holding it answers, whatever its firewall
         timeout 5 bash -c "exec 3<>/dev/tcp/$vip/9345" 2>/dev/null || true
-        if ip -4 neigh show "$vip" dev "$dev" | grep -q lladdr; then
+        if ip -4 neigh show "$vip" dev "$dev" | grep lladdr >/dev/null; then
           echo "rke2-vip-claim: a server holds $vip already"
           exit 0
         fi

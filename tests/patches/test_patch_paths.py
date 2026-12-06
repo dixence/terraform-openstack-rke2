@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 """Every key a patch sets must exist in the packaged chart values, otherwise it is a dead override (typo, renamed key)."""
 
 import yaml
@@ -37,7 +40,9 @@ def _is_known(upstream, path) -> bool:
 def test_patch_keys_exist_upstream(version, rendered_patches, charts_cache, tmp_path):
     dead = []
     for chart, patch_file in rendered_patches.items():
-        values_path, chart_version = extract_chart_values(charts_cache[version] / f"{chart}.yaml", chart, tmp_path)
+        values_path, chart_version = extract_chart_values(
+            charts_cache[version] / f"{chart}.yaml", chart, tmp_path
+        )
         upstream = yaml.safe_load(values_path.read_text())
         allowed = INTENTIONAL_ADDITIONS.get(chart, {})
         for path in _leaf_paths(yaml.safe_load(patch_file.read_text())):

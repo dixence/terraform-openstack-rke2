@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 locals {
   # on the first server: its cloud-init ends once rke2 runs, rke2.yaml and the API with it. 2 is done with recoverable
   # errors, deprecated keys among them. Through ssh.sh with RERUN=1: a stock image may reboot meanwhile

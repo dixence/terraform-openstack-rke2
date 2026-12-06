@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 resource "openstack_networking_secgroup_v2" "server" {
   count                = var.security_groups ? 1 : 0
   name                 = "${var.name}-server"

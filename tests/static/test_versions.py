@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 """Pinned versions must agree across RKE2.yaml, patch snapshots, manifests, cloud-init and the README."""
 
 import re
@@ -8,6 +11,13 @@ import pytest
 import yaml
 
 from nodes import ROOT, write_files
+
+
+def found(pattern: str, text: str, flags: int = 0) -> str:
+    match = re.search(pattern, text, flags)
+    assert match, f"{pattern} not found"
+    return match.group(1)
+
 
 README = (ROOT / "README.md").read_text()
 SNAPSHOTS_DIR = ROOT / "tests" / "patches" / "snapshots"
@@ -20,7 +30,9 @@ CHART_ROWS = {
 
 
 def _readme_row(component: str) -> str:
-    match = re.search(rf"^\|\s*{re.escape(component)}\s*\|\s*\[v?([^\]]+)\]", README, re.MULTILINE)
+    match = re.search(
+        rf"^\|\s*{re.escape(component)}\s*\|\s*\[v?([^\]]+)\]", README, re.MULTILINE
+    )
     assert match, f"README has no '{component}' row"
     return match.group(1)
 
@@ -30,36 +42,48 @@ def _rke2_versions() -> list:
 
 
 def _kube_vip_container(renders) -> dict:
-    pod = yaml.safe_load(write_files(renders["server-bootstrap"]["rendered"])["/opt/rke2/kube-vip.yaml"])
+    pod = yaml.safe_load(
+        write_files(renders["server-bootstrap"]["rendered"])["/opt/rke2/kube-vip.yaml"]
+    )
     return pod["spec"]["containers"][0]
-
-
-
-
 
 
 def test_snapshots_cover_tested_versions():
     snapshots = sorted(p.name for p in SNAPSHOTS_DIR.iterdir() if p.is_dir())
     expected = sorted(v.replace("+", "-") for v in _rke2_versions())
-    assert snapshots == expected, "RKE2.yaml versions and tests/patches/snapshots dirs differ"
+    assert snapshots == expected, (
+        "RKE2.yaml versions and tests/patches/snapshots dirs differ"
+    )
 
 
 def test_readme_rke2_versions_are_tested():
-    documented = {_readme_row("RKE2")} | set(re.findall(r'rke2_version\s*=\s*"([^"]+)"', README))
-    untested = documented - {v.lstrip("v") for v in _rke2_versions()} - set(_rke2_versions())
-    assert not untested, f"README documents rke2 versions absent from RKE2.yaml: {sorted(untested)}"
+    documented = {_readme_row("RKE2")} | set(
+        re.findall(r'rke2_version\s*=\s*"([^"]+)"', README)
+    )
+    untested = (
+        documented - {v.lstrip("v") for v in _rke2_versions()} - set(_rke2_versions())
+    )
+    assert not untested, (
+        f"README documents rke2 versions absent from RKE2.yaml: {sorted(untested)}"
+    )
 
 
 @pytest.mark.parametrize("component, manifest", CHART_ROWS.items())
 def test_readme_chart_versions(component, manifest):
-    pinned = re.search(r"^\s*version:\s*(\S+)", (ROOT / manifest).read_text(), re.MULTILINE).group(1)
-    assert _readme_row(component) == pinned, f"README {component} differs from {manifest}"
+    pinned = found(r"^\s*version:\s*(\S+)", (ROOT / manifest).read_text(), re.MULTILINE)
+    assert _readme_row(component) == pinned, (
+        f"README {component} differs from {manifest}"
+    )
 
 
 def test_yq_pins_agree():
     """customize-chart.sh is tested with the yq of the tools image and of mise: both must be the release the nodes install."""
-    node = re.search(r"YQ_VERSION=(v[0-9.]+);", (ROOT / "node" / "cloud-init.yaml.tpl").read_text()).group(1)
-    image = re.search(r"ARG YQ_VERSION=(v[0-9.]+)", (ROOT / "tests" / "tools.Dockerfile").read_text()).group(1)
+    node = found(
+        r"YQ_VERSION=(v[0-9.]+);", (ROOT / "node" / "cloud-init.yaml.tpl").read_text()
+    )
+    image = found(
+        r"ARG YQ_VERSION=(v[0-9.]+)", (ROOT / "tests" / "tools.Dockerfile").read_text()
+    )
     with (ROOT / "mise.toml").open("rb") as f:
         pinned = "v" + tomllib.load(f)["tools"]["yq"]
     assert node == image == pinned, f"node {node}, tools image {image}, mise {pinned}"

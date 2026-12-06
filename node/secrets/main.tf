@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 # What a node gets over SSH before rke2 starts, without any resource: its user_data, which Nova keeps and serves to
 # anything that reaches the metadata, holds none of it. tests/cloud-init renders it too, so that the e2e pushes the same.
 

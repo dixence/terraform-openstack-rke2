@@ -1,4 +1,7 @@
 #!/bin/bash
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 # ssh.sh <command>: runs command on the node, through the bastion if any, with OpenSSH, each hop's host key checked;
 # stdin goes to the command. Waits up to 10 minutes for the node to answer: a booting node may still present its
 # image's host key until cloud-init installs the pinned one.

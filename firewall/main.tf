@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 # What the nodes let in, without any resource: the security groups' rules between nodes (../secgroup.tf), and UFW's
 # on every node, which allows what the security groups do and filters alone without port security. tests/cloud-init
 # renders it too, so that the e2e serves its VMs the same rules.

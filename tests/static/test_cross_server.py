@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 """Every server applies its own copy of the auto-deploy manifests to the same objects.
 
 Any per-server difference (node IP, bootstrap flag, timestamps) makes servers overwrite each
@@ -10,7 +13,9 @@ SHARED_PREFIXES = ("/opt/rke2/manifests/", "/usr/local/bin/customize-chart")
 
 
 def _shared(rendered: str) -> dict:
-    return {p: c for p, c in write_files(rendered).items() if p.startswith(SHARED_PREFIXES)}
+    return {
+        p: c for p, c in write_files(rendered).items() if p.startswith(SHARED_PREFIXES)
+    }
 
 
 def test_servers_ship_identical_manifests(renders):

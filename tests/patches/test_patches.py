@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 import json
 import os
 import tempfile
@@ -39,7 +42,9 @@ def test_patches(version, rendered_patches, charts_cache):
 
         with tempfile.TemporaryDirectory() as tmp:
             workdir = Path(tmp)
-            values_path, chart_version = extract_chart_values(chart_file, chart, workdir)
+            values_path, chart_version = extract_chart_values(
+                chart_file, chart, workdir
+            )
             patched_path = workdir / "patched.yaml"
             merge_patch(values_path, patch_file, patched_path)
 

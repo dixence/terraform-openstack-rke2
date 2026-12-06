@@ -1,6 +1,9 @@
 # Terraform RKE2 OpenStack
 
-[![Terraform Registry](https://img.shields.io/badge/terraform-registry-blue.svg)](https://registry.terraform.io/modules/zifeo/rke2/openstack/latest)
+> [!IMPORTANT]
+> This repository moved from [zifeo/terraform-openstack-rke2](https://github.com/zifeo/terraform-openstack-rke2) to [dixence/terraform-openstack-rke2](https://github.com/dixence/terraform-openstack-rke2). It is the same module, with its history, releases and registry versions, now maintained by the [Dixence](https://dixence.dev) team. Use `source = "dixence/rke2/openstack"`.
+
+[![Terraform Registry](https://img.shields.io/badge/terraform-registry-blue.svg)](https://registry.terraform.io/modules/dixence/rke2/openstack/latest)
 
 Easily deploy a high-availability RKE2 Kubernetes cluster on OpenStack providers
 (e.g. [Infomaniak](https://www.infomaniak.com/fr/hebergement/public-cloud),
@@ -99,7 +102,7 @@ The other way round, from several servers to one, is a new cluster.
 ## Getting started
 
 ```bash
-git clone git@github.com:zifeo/terraform-openstack-rke2.git && cd terraform-openstack-rke2/examples/single-server
+git clone git@github.com:dixence/terraform-openstack-rke2.git && cd terraform-openstack-rke2/examples/single-server
 cat <<EOF > terraform.tfvars
 project=PCP-XXXXXXXX
 username=PCU-XXXXXXXX
@@ -499,14 +502,14 @@ one.
 ```
 # 1. use the previous patch version (2.0.7) to setup an additional san for 192.168.42.4
 # this will become the new VIP inside the cluster and replace the load-balancer:
-source  = "zifeo/rke2/openstack"
+source  = "dixence/rke2/openstack"
 version = "2.0.7"
 # ...
 additional_san = ["192.168.42.4"]
 # 2. run an full upgrade with it, node by node:
 terraform apply -target='module.rke2.module.servers["your-server-pool"]'
 # 3. you can now switch to the new major and remove the additional_san:
-source  = "zifeo/rke2/openstack"
+source  = "dixence/rke2/openstack"
 version = "3.0.0"
 # 4. create the new external IP for admin access (that will be different from the load-balancer) with:
 terraform apply -target='module.rke2.openstack_networking_floatingip_associate_v2.fip'

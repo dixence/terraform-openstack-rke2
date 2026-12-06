@@ -1,3 +1,6 @@
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 locals {
   s3 = var.etcd_snapshots_in_object_store ? {
     endpoint      = var.object_store_endpoint

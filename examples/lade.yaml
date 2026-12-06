@@ -1,5 +1,5 @@
 terraform:
   OS_CLOUD: "" # avoid mistakes by using the wrong cloud
-  TF_VAR_username: "op://exponent.1password.eu/Private/Openstack%20teo-debug/username"
-  TF_VAR_password: "op://exponent.1password.eu/Private/Openstack%20teo-debug/password"
-  TF_VAR_project: "op://exponent.1password.eu/Private/Openstack%20teo-debug/project"
+  TF_VAR_username: "op://my.1password.eu/Private/OpenStack/username"
+  TF_VAR_password: "op://my.1password.eu/Private/OpenStack/password"
+  TF_VAR_project: "op://my.1password.eu/Private/OpenStack/project"

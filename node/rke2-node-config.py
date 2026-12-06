@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
+# SPDX-License-Identifier: MPL-2.0
+
 """What a node takes from the file tofu pushes over SSH with its secrets (CONFIG), and pushes again in place when it
 changes, without replacing the node (node/metadata/main.tf says why not from the instance metadata).
 
@@ -101,8 +104,16 @@ def rules(config: dict) -> list[list[str]]:
             raise ValueError(f"not a firewall rule: {line[:60]!r}")
         network = ipaddress.ip_network(match["source"], strict=False)
         # as ufw stores it, or a later delete would miss: the network, a host without its /32
-        source = str(network.network_address) if network.prefixlen == network.max_prefixlen else str(network)
-        port = [] if match["protocol"] == "any" else ["to", "any", "port", match["port"], "proto", match["protocol"]]
+        source = (
+            str(network.network_address)
+            if network.prefixlen == network.max_prefixlen
+            else str(network)
+        )
+        port = (
+            []
+            if match["protocol"] == "any"
+            else ["to", "any", "port", match["port"], "proto", match["protocol"]]
+        )
         rule = ["allow", "from", source, *port]
         # once each: a second delete of the same rule would fail every run
         if rule not in wanted:
@@ -111,7 +122,9 @@ def rules(config: dict) -> list[list[str]]:
 
 
 def ufw(*args: str) -> str:
-    return subprocess.run(["ufw", *args], check=True, capture_output=True, text=True).stdout
+    return subprocess.run(
+        ["ufw", *args], check=True, capture_output=True, text=True
+    ).stdout
 
 
 def applied() -> list[list[str]] | None:
@@ -159,5 +172,6 @@ def main(user: str) -> None:
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
+        assert __doc__ is not None
         sys.exit(__doc__.splitlines()[-1])
     main(sys.argv[1])
