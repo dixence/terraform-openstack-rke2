@@ -6,9 +6,12 @@ locals {
   ssh_authorized_key         = local.ssh_authorized_keys_loaded[0]
   ssh_authorized_keys        = slice(local.ssh_authorized_keys_loaded, 1, length(local.ssh_authorized_keys_loaded))
   servers_host_key = {
-    private = tls_private_key.servers_host.private_key_openssh
-    public  = trimspace(tls_private_key.servers_host.public_key_openssh)
+    private = tls_private_key.servers_host_p384.private_key_openssh
+    public  = trimspace(tls_private_key.servers_host_p384.public_key_openssh)
   }
+  # what tofu accepts from a server, one key a line: a server replaced one at a time is reached through the VIP's
+  # holder, which may still carry the Ed25519 key of the servers made before the P-384 one
+  servers_known_keys = join("\n", [local.servers_host_key.public, trimspace(tls_private_key.servers_host.public_key_openssh)])
 }
 
 # a password, so that plans and applies never print it (see the v6 migration for clusters that had a random_string)
@@ -23,6 +26,13 @@ resource "random_password" "rke2_agent_token" {
 }
 
 # the servers' SSH host key: the floating IP reaches whichever server holds the VIP, so they share the one tofu pins
+resource "tls_private_key" "servers_host_p384" {
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P384"
+}
+
+# the servers' host key before the P-384 one, at the address it had: only accepted, never given to a server. It goes
+# once no cluster runs a server made with it
 resource "tls_private_key" "servers_host" {
   algorithm = "ED25519"
 }
@@ -44,7 +54,7 @@ resource "null_resource" "write_kubeconfig" {
   provisioner "local-exec" {
     environment = {
       HOST     = local.external_ip
-      HOST_KEY = local.servers_host_key.public
+      HOST_KEY = local.servers_known_keys
       SSH_USER = var.servers[0].system_user
       WAIT     = local.wait_for_cloud_init
     }

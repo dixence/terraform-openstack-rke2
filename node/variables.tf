@@ -119,7 +119,7 @@ variable "bastion_user" {
 
 variable "bastion_host_key" {
   type        = string
-  description = "The servers' SSH host key, which the bastion presents whichever server it reaches"
+  description = "The servers' SSH host keys, one a line, the current first: the bastion presents one of them, whichever server it reaches"
 }
 
 variable "nodeport_cidr" {
@@ -188,6 +188,11 @@ variable "backup_schedule" {
 
 variable "backup_retention" {
   type    = number
+  default = null
+}
+
+variable "etcd_snapshot_dir" {
+  type    = string
   default = null
 }
 

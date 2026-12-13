@@ -16,11 +16,11 @@ fs_setup:
 # the host key tofu pins before it pushes the node's secrets over SSH
 ssh_deletekeys: true
 # the one type tofu provides: cloud-init generates only those it lacks
-ssh_genkeytypes: [ed25519]
+ssh_genkeytypes: [ecdsa]
 ssh_keys:
-  ed25519_private: |
+  ecdsa_private: |
     ${indent(4, host_key.private)}
-  ed25519_public: ${host_key.public}
+  ecdsa_public: ${host_key.public}
 
 %{ if !image_prebuilt ~}
 package_update: true
@@ -63,9 +63,16 @@ users:
 ntp:
   enabled: true
 
-%{ if gpu.enabled ~}
-# Add NVIDIA container toolkit apt repo before package installs (bootcmd runs early).
 bootcmd:
+  # Post-quantum SSH key exchange, before sshd starts: ML-KEM where the image's OpenSSH has it (9.9 and later),
+  # sntrup761 below (Ubuntu 22.04's 8.9), as sshd refuses a config naming an algorithm it lacks. sshd has no -Q: the
+  # client, of the same OpenSSH build, lists them.
+  - |
+    if ssh -Q kex | grep -qx mlkem768x25519-sha256; then kex=mlkem768x25519-sha256
+    else kex=sntrup761x25519-sha512@openssh.com; fi
+    echo "KexAlgorithms $kex" > /etc/ssh/sshd_config.d/10-rke2-kex.conf
+%{ if gpu.enabled ~}
+  # Add NVIDIA container toolkit apt repo before package installs (bootcmd runs early).
   - |
     set -e
     KEYRING=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
@@ -230,6 +237,12 @@ write_files:
     }
     _data_charts_ready() { _dcr=$(_rke2_data_dir) && _charts_ready "$_dcr/charts"; }
 %{ if is_server ~}
+# installed by runcmd on a server joining a cluster: rke2 writes passwd's lines in any order and, comparing bytes,
+# refuses to start on a copy newer than the datastore's. Without one it takes the datastore's, at every start
+- path: /opt/rke2/passwd-from-datastore.conf
+  content: |
+    [Service]
+    ExecStartPre=/bin/rm -f /var/lib/rancher/rke2/server/cred/passwd
 # rke2 starts only once etcd's and kube-apiserver's pod sandboxes are its manifests', polling every 20 s and removing
 # any other it finds (pkg/executor/staticpod/spw.go): those of the previous boot cost a server 40 to 60 s per reboot.
 # Ordered after rke2, it stops before it, once the kubelet's graceful shutdown stopped the pods and while containerd runs
@@ -313,12 +326,15 @@ write_files:
           value: "true"
         - name: vip_leasename
           value: plndr-cp-lock
+        # the controllers' own lease timings. At 5/3/1 s an API slow for 3 s (an etcd snapshot, a GC pause) moved the
+        # VIP, reset every connection through it and made every client relist: 1,782 moves on a 2 vCPU cluster by
+        # 2026-11-06, 2 in the month after at 15/10/2 s. The price: a dead holder's VIP comes back up to 15 s later
         - name: vip_leaseduration
-          value: "5"
+          value: "15"
         - name: vip_renewdeadline
-          value: "3"
+          value: "10"
         - name: vip_retryperiod
-          value: "1"
+          value: "2"
         - name: enable_node_labeling
           value: "true"
         # IPVS spreads the VIP's API connections over every server. lb_fwdmethod local sent them all to the holder's
@@ -443,6 +459,9 @@ write_files:
     etcd-snapshot-retention: "${backup_retention}"
     %{~ endif ~}
     etcd-snapshot-compress: true
+    %{~ if etcd_snapshot_dir != null ~}
+    etcd-snapshot-dir: "${etcd_snapshot_dir}"
+    %{~ endif ~}
     %{~ if control_plane_requests != "" ~}
     control-plane-resource-requests: "${control_plane_requests}"
     %{~ endif ~}
@@ -591,7 +610,7 @@ write_files:
 # sshd reads it on every connection, ssh.socket starting one per connection
 - path: /etc/ssh/sshd_config.d/10-rke2-host-key.conf
   content: |
-    HostKey /etc/ssh/ssh_host_ed25519_key
+    HostKey /etc/ssh/ssh_host_ecdsa_key
 %{ if kube_proxy ~}
 # node ports on the agents' addresses only, as Cilium's (patches/rke2-cilium.yaml.tpl): kube-proxy's DNAT comes before
 # UFW, which then forwards them
@@ -700,6 +719,17 @@ runcmd:
   - bash -c 'source /usr/local/bin/cloud-init-wait.sh && wait_for "secrets from tofu" "[ -s /etc/rancher/rke2/config.yaml.d/50-secrets.yaml ]" 5 360' || exit 1
   # the firewall and SSH keys came first, applied before rke2 starts
   - systemctl start rke2-node-config.service || exit 1
+  %{~ if etcd_snapshot_dir != null ~}
+  # rke2 never makes its etcd-snapshot-dir: without it, it takes no snapshot at all
+  - install -d -m 700 ${etcd_snapshot_dir}
+  %{~ endif ~}
+  # the bootstrap server's passwd is the datastore's first copy: it keeps it
+  - |
+    case "$(cloud-init query ds.meta_data.meta.rke2_bootstrap)" in
+      true) ;;
+      false) install -d /etc/systemd/system/rke2-server.service.d && install -m 0644 /opt/rke2/passwd-from-datastore.conf /etc/systemd/system/rke2-server.service.d/passwd-from-datastore.conf && systemctl daemon-reload || exit 1 ;;
+      *) echo "ERROR: no rke2_bootstrap in the instance metadata"; exit 1 ;;
+    esac
   - systemctl enable rke2-server.service
   - systemctl start rke2-server.service
   - bash -c 'source /usr/local/bin/cloud-init-wait.sh && wait_for "static pod manifests dir" "[ -d /var/lib/rancher/rke2/agent/pod-manifests/ ]" 1 300' || exit 1

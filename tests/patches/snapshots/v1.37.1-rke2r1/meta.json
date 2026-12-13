@@ -15,6 +15,11 @@
       "chart_version": "3.14.001",
       "values_sha256": "46abdf50e8a7f04b9de90e3a30b86e366e93d03ffdae9248d8653fe47e6ad07d",
       "merge_status": "ok"
+    },
+    "rke2-snapshot-controller": {
+      "chart_version": "5.2.004",
+      "values_sha256": "e9b6d3eeeacb58d48219d9a16e442dfa77bd5c891b2554647437767c75dfc8c9",
+      "merge_status": "ok"
     }
   }
 }

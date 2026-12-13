@@ -56,8 +56,9 @@ module "metadata" {
 
 # agents' own host keys: servers share theirs (var.host_key)
 resource "tls_private_key" "host" {
-  count     = var.host_key == null ? var.nodes_count : 0
-  algorithm = "ED25519"
+  count       = var.host_key == null ? var.nodes_count : 0
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P384"
 }
 
 module "secrets" {
@@ -140,9 +141,10 @@ resource "openstack_compute_instance_v2" "instance" {
       } : {},
       { for k, v in var.manifests : k => base64gzip(v) },
     ) : {}
-    s3               = var.s3
-    backup_schedule  = var.backup_schedule
-    backup_retention = var.backup_retention
+    s3                = var.s3
+    backup_schedule   = var.backup_schedule
+    backup_retention  = var.backup_retention
+    etcd_snapshot_dir = var.etcd_snapshot_dir
     control_plane_requests = join(",", [for limit in [
       try("kube-apiserver-cpu=${var.kube_apiserver_resources.requests.cpu}", ""),
       try("kube-apiserver-memory=${var.kube_apiserver_resources.requests.memory}", ""),

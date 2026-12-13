@@ -46,6 +46,11 @@ PROFILES = {
         "gpu_enabled": "false",
         "s3": '{endpoint = "s3.fixture.invalid", access_key = "fixture-s3-key", access_secret = "fixture-s3-secret", bucket = "fixture"}',  # gitleaks:allow
     },
+    "server-snapshot-dir": {
+        "is_server": "true",
+        "gpu_enabled": "false",
+        "etcd_snapshot_dir": "/var/lib/rancher/etcd-snapshots",
+    },
     "server-no-tolerations": {
         "is_server": "true",
         "gpu_enabled": "false",

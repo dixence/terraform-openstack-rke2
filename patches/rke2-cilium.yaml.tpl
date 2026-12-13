@@ -21,10 +21,12 @@ operator:
     enabled: true
   nodeSelector:
     node-role.kubernetes.io/control-plane: "true"
+  # The 30-day peak was 204Mi. A 256Mi request left too little room on a 4 GB server for both the operator and
+  # the Cinder controller
   resources:
     requests:
       cpu: 50m
-      memory: 256Mi
+      memory: 200Mi
     limits:
       memory: 384Mi
 cni:

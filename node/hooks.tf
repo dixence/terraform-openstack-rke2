@@ -31,8 +31,9 @@ resource "null_resource" "agent_remove" {
   }
 
   connection {
-    host     = self.triggers.bastion_host
-    host_key = self.triggers.bastion_key
+    host = self.triggers.bastion_host
+    # tofu's SSH takes one key: the servers' current one, first of the keys they may present
+    host_key = split("\n", self.triggers.bastion_key)[0]
     user     = self.triggers.user
     agent    = true
     timeout  = self.triggers.timeout

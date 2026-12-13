@@ -7,16 +7,23 @@
 # image's host key until cloud-init installs the pinned one.
 # Not tofu's SSH: OpenTofu checks its bastion against the target's host key (communicator/ssh/provisioner.go,
 # bastion_host_key ignored), which an agent's own key never matches.
-# Environment: HOST, HOST_KEY, SSH_USER, and BASTION, BASTION_KEY, BASTION_USER unless HOST is reached directly.
+# Environment: HOST, HOST_KEY, SSH_USER, and BASTION, BASTION_KEY, BASTION_USER unless HOST is reached directly. A key
+# variable may hold several keys, one a line, any of which the host may present.
 # RERUN=1: a command that reads no stdin is run again when the node drops the connection (255), as cloud-init's
 # package_reboot_if_required and the GPU drivers reboot it, at most twice.
 set -euo pipefail
 dir=$(mktemp -d)
 trap 'rm -f "$dir/config" "$dir/known_hosts" && rmdir "$dir"' EXIT
-printf '%s %s\n' "$HOST" "$HOST_KEY" >"$dir/known_hosts"
+known() {
+  local key
+  while IFS= read -r key; do
+    printf '%s %s\n' "$1" "$key"
+  done <<<"$2"
+}
+known "$HOST" "$HOST_KEY" >"$dir/known_hosts"
 : >"$dir/config"
 if [ -n "${BASTION:-}" ]; then
-  printf '%s %s\n' "$BASTION" "$BASTION_KEY" >>"$dir/known_hosts"
+  known "$BASTION" "$BASTION_KEY" >>"$dir/known_hosts"
   printf 'Host bastion\n  HostName %s\n  User %s\nHost node\n  ProxyJump bastion\n' "$BASTION" "$BASTION_USER" >"$dir/config"
 fi
 cat >>"$dir/config" <<EOF

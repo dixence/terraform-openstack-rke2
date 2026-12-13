@@ -28,7 +28,7 @@ resource "terraform_data" "cluster_secrets" {
   provisioner "local-exec" {
     environment = {
       HOST     = local.external_ip
-      HOST_KEY = local.servers_host_key.public
+      HOST_KEY = local.servers_known_keys
       SSH_USER = var.servers[0].system_user
       SECRETS  = local.cluster_secrets
       WAIT     = local.wait_for_cloud_init
@@ -60,7 +60,7 @@ resource "null_resource" "wait_for_charts" {
   provisioner "local-exec" {
     environment = {
       HOST     = local.external_ip
-      HOST_KEY = local.servers_host_key.public
+      HOST_KEY = local.servers_known_keys
       SSH_USER = var.servers[0].system_user
       SCRIPT   = <<-EOT
         k="sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml"

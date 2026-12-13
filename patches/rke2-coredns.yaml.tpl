@@ -9,6 +9,9 @@ autoscaler:
   min: ${agent_replica}
   # its two replicas from two nodes on would leave one Pending on a single agent: min decides
   preventSinglePointFailure: false
+  # the agents only, as CoreDNS: the chart tolerates the servers' taints, where it takes the memory and the disk etcd
+  # needs on the smallest servers RKE2 supports (2 vCPU, 4 GB)
+  tolerations: []
 # the agents only: a replica on a server stays a kube-dns backend until its node turns NotReady (50 s) when it dies, and
 # none answers while every server is down. One per agent (the chart's anti-affinity), so a rollout frees an agent first
 tolerations: []

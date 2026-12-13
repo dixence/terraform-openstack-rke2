@@ -161,9 +161,10 @@ module "servers" {
   rke2_volume_type   = each.value.rke2_volume_type
   rke2_volume_device = each.value.rke2_volume_device
 
-  s3               = local.s3
-  backup_schedule  = var.backup_schedule
-  backup_retention = var.backup_retention
+  s3                = local.s3
+  backup_schedule   = var.backup_schedule
+  backup_retention  = var.backup_retention
+  etcd_snapshot_dir = var.etcd_snapshot_dir
 
   system_user         = each.value.system_user
   keypair_name        = openstack_compute_keypair_v2.key.name
@@ -182,7 +183,7 @@ module "servers" {
   bastion_host     = local.external_ip
   bastion_user     = var.servers[0].system_user
   vip_port_id      = openstack_networking_port_v2.dummy.id
-  bastion_host_key = local.servers_host_key.public
+  bastion_host_key = local.servers_known_keys
   firewall         = module.firewall.ufw.server
 
   manifests_folder = var.manifests_folder
@@ -204,6 +205,7 @@ module "servers" {
       "patches/rke2-metrics-server.yaml" : templatefile("${path.module}/patches/rke2-metrics-server.yaml.tpl", {
         agent_replica = local.agent_replica
       }),
+      "patches/rke2-snapshot-controller.yaml" : templatefile("${path.module}/patches/rke2-snapshot-controller.yaml.tpl", {}),
     },
     {
       for c in var.storage_classes : "${c.name}.yaml" => templatefile("${path.module}/manifests/csi-cinder-sc.yaml.tpl", {
@@ -294,7 +296,7 @@ module "agents" {
   bastion_host     = local.external_ip
   bastion_user     = var.servers[0].system_user
   vip_port_id      = null
-  bastion_host_key = local.servers_host_key.public
+  bastion_host_key = local.servers_known_keys
 
   kubelet_config        = var.kubelet_config
   agent_removal_timeout = var.agent_removal_timeout

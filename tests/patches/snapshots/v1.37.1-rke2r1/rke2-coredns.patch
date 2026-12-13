@@ -32,7 +32,25 @@
    # Annotations for the coredns proportional autoscaler pods
    podAnnotations: {}
    # When true, top-level customLabels are also applied to the autoscaler Deployment/pods.
-@@ -94,14 +94,9 @@
+@@ -60,14 +60,9 @@
+   # Ref: https://kubernetes.io/docs/user-guide/node-selection/
+   nodeSelector:
+     kubernetes.io/os: linux
+-  # expects input structure as per specification https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.11/#toleration-v1-core
+-  tolerations:
+-    - key: "node-role.kubernetes.io/control-plane"
+-      operator: "Exists"
+-      effect: "NoSchedule"
+-    - key: "node-role.kubernetes.io/etcd"
+-      operator: "Exists"
+-      effect: "NoExecute"
++  # the agents only, as CoreDNS: the chart tolerates the servers' taints, where it takes the memory and the disk etcd
++  # needs on the smallest servers RKE2 supports (2 vCPU, 4 GB)
++  tolerations: []
+   # resources for autoscaler pod
+   resources:
+     requests:
+@@ -94,14 +89,9 @@
    # - name: some-container-name
    #   image: some-image:latest
    #   imagePullPolicy: Always

@@ -164,17 +164,27 @@ def test_user_data_holds_no_secret(renders, profile):
 
 @pytest.mark.parametrize("profile", ["server-bootstrap", "agent"])
 def test_sshd_shows_only_the_pinned_host_key(renders, profile):
-    """tofu checks the node's ed25519 key: an upgrade of openssh-server adds RSA and ECDSA ones, which Go's SSH client,
-    tofu's, prefers."""
+    """tofu checks the node's ECDSA P-384 key: an upgrade of openssh-server adds RSA and Ed25519 ones, which Go's SSH
+    client, tofu's, may prefer."""
     rendered = yaml.safe_load(renders[profile]["rendered"])
     assert set(rendered["ssh_keys"]) == {
-        "ed25519_private",
-        "ed25519_public",
-    } and rendered["ssh_genkeytypes"] == ["ed25519"]
+        "ecdsa_private",
+        "ecdsa_public",
+    } and rendered["ssh_genkeytypes"] == ["ecdsa"]
+    assert rendered["ssh_keys"]["ecdsa_public"].startswith("ecdsa-sha2-nistp384 ")
     dropin = write_files(renders[profile]["rendered"])[
         "/etc/ssh/sshd_config.d/10-rke2-host-key.conf"
     ]
-    assert dropin.split() == ["HostKey", "/etc/ssh/ssh_host_ed25519_key"]
+    assert dropin.split() == ["HostKey", "/etc/ssh/ssh_host_ecdsa_key"]
+
+
+@pytest.mark.parametrize("profile", ["server-bootstrap", "agent"])
+def test_sshd_takes_a_post_quantum_key_exchange(renders, profile):
+    """ML-KEM where the image's OpenSSH has it, sntrup761 on an older one, before sshd starts."""
+    bootcmd = yaml.safe_load(renders[profile]["rendered"])["bootcmd"][0]
+    assert "kex=mlkem768x25519-sha256" in bootcmd
+    assert "kex=sntrup761x25519-sha512@openssh.com" in bootcmd
+    assert "/etc/ssh/sshd_config.d/10-rke2-kex.conf" in bootcmd
 
 
 def test_storage_classes_take_the_node_zone_on_request(renders):
@@ -197,6 +207,16 @@ def test_the_snapshots_key_comes_with_the_secrets(renders):
     )
     config = _server_config(renders, "server-s3")
     assert config["etcd-s3"] is True and config["etcd-s3-bucket"] == "fixture"
+
+
+def test_the_snapshot_dir_exists_before_rke2_starts(renders):
+    """rke2 never makes its etcd-snapshot-dir, and takes no snapshot at all without it."""
+    config = _server_config(renders, "server-snapshot-dir")
+    assert config["etcd-snapshot-dir"] == "/var/lib/rancher/etcd-snapshots"
+    commands = runcmd(renders["server-snapshot-dir"]["rendered"])
+    made = runcmd_index(commands, "install -d -m 700 /var/lib/rancher/etcd-snapshots")
+    assert made < rke2_start(commands)
+    assert "etcd-snapshot-dir" not in _server_config(renders, "server-bootstrap")
 
 
 @pytest.mark.parametrize("profile", ["server-bootstrap", "server-join"])

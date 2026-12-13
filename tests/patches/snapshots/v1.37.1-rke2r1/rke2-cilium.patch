@@ -74,15 +74,19 @@
      # @schema
      # type: [null, integer, string]
      # @schema
-@@ -175,7 +181,12 @@
+@@ -173,9 +179,14 @@
+     # @schema
+     # -- How are unhealthy, but running, pods counted for eviction
      unhealthyPodEvictionPolicy: null
-   # -- cilium-operator resource limits & requests
-   # ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+-  # -- cilium-operator resource limits & requests
+-  # ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 -  resources: {}
++  # The 30-day peak was 204Mi. A 256Mi request left too little room on a 4 GB server for both the operator and
++  # the Cinder controller
 +  resources:
 +    requests:
 +      cpu: 50m
-+      memory: 256Mi
++      memory: 200Mi
 +    limits:
 +      memory: 384Mi
    #   limits:

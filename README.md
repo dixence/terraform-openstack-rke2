@@ -49,7 +49,10 @@ telemetry: install your own. RuntimeClasses come from the pools
 security groups' rules (`rules_*`): a port your workloads open on the nodes
 needs one. Node ports answer on the agents only. CoreDNS and metrics-server run on
 the agents too, one per untainted agent node and two at most: a cluster has at
-least one agent without taints.
+least one agent without taints. CoreDNS's autoscaler and the volume snapshot
+controller run on the agents as well: the servers keep etcd, the control plane,
+the cloud controller, the Cinder controller and Cilium's operator, as RKE2 and
+the upstream charts place them.
 
 ### Secrets
 
@@ -57,7 +60,10 @@ least one agent without taints.
 `manifests_folder` and `rke2_config`, which it carries. tofu pushes the rest
 over SSH through the floating IP, so `rules_ssh_cidr` includes where tofu runs;
 a change to what it pushes replaces the nodes. The `ssh_cmd` and `ssh_config`
-outputs check the host keys tofu makes (OpenSSH 8.5 or later).
+outputs check the host keys tofu makes (OpenSSH 8.5 or later), ECDSA P-384. sshd takes
+a post-quantum key exchange alone: `mlkem768x25519-sha256` on an image whose OpenSSH has
+it (9.9 or later, Ubuntu 26.04), `sntrup761x25519-sha512@openssh.com` on an older one
+(Ubuntu 22.04's 8.9), so the client needs the same.
 
 ### Bootstrap
 
@@ -146,6 +152,12 @@ detach it at the end. A cluster that is down is no time for an apply. As in
 # on every server (the ssh_config output reaches each node by its instance
 # name: replace its floating IP with the rescue one)
 sudo systemctl stop rke2-server
+# its containers outlive it: the old etcd would keep the old cluster alive and
+# the VIP holder's kube-vip its address, through which that server, rejoining,
+# would reach itself. kube-vip killed leaves the address: take it off
+# (INTERNAL_VIP: subnet_servers_vip, by default .4 of subnet_servers_cidr)
+sudo rke2-killall.sh
+dev=$(ip -o -4 addr show to INTERNAL_VIP/32 | awk '{print $2}'); [ -z "$dev" ] || sudo ip -4 addr del INTERNAL_VIP/32 dev "$dev"
 # on the one that restores: rke2 refuses to reset a member that joins another
 # (the first server's server: line is in 40-join.yaml once bootstrap is false)
 sudo sed -i '/^server:/d' /etc/rancher/rke2/config.yaml
@@ -155,7 +167,6 @@ sudo rke2 server --cluster-reset --etcd-s3 --etcd-s3-bucket=BUCKET --etcd-s3-acc
 sudo systemctl start rke2-server
 # on the other servers, which then join it through the internal VIP: the first
 # server, made without server:, would otherwise start a cluster of its own
-# (INTERNAL_VIP: subnet_servers_vip, by default .4 of subnet_servers_cidr)
 grep -q '^server:' /etc/rancher/rke2/config.yaml || echo 'server: "https://INTERNAL_VIP:9345"' | sudo tee -a /etc/rancher/rke2/config.yaml
 sudo rm -rf /var/lib/rancher/rke2/server/db
 sudo systemctl start rke2-server

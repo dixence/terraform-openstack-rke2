@@ -93,6 +93,11 @@ variable "ff_gateway_api_crd" {
   default = false
 }
 
+variable "etcd_snapshot_dir" {
+  type    = string
+  default = null
+}
+
 variable "node_ip" {
   type    = string
   default = "10.0.0.11"
@@ -158,7 +163,8 @@ variable "daemonset_tolerations" {
 
 # the node's SSH host key, which tofu makes and pins
 resource "tls_private_key" "host" {
-  algorithm = "ED25519"
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P384"
 }
 
 # what tofu pushes over SSH before rke2 starts, as node/main.tf renders it: distinct values, so that a test sees
@@ -276,6 +282,7 @@ locals {
     s3                      = var.s3
     backup_schedule         = null
     backup_retention        = null
+    etcd_snapshot_dir       = var.etcd_snapshot_dir
     control_plane_requests  = ""
     control_plane_limits    = ""
     system_user             = "ubuntu"

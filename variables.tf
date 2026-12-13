@@ -285,6 +285,12 @@ variable "backup_retention" {
   default = null
 }
 
+variable "etcd_snapshot_dir" {
+  type        = string
+  default     = null
+  description = "Where the servers keep etcd's local snapshots, made at boot: off the rke2 volume, so that a snapshot does not slow etcd's writes. null: rke2's, under its data dir."
+}
+
 variable "kube_apiserver_resources" {
   type = object({
     requests = optional(object({
