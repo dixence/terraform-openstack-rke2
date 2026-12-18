@@ -176,14 +176,17 @@ module "secrets" {
   agent_token = var.is_server ? "fixture-agent-token" : null
   s3          = var.is_server && var.s3 != null ? { access_key = var.s3.access_key, access_secret = var.s3.access_secret } : null
   registries  = var.registries
-  cinder_credentials = var.is_server ? templatefile("${path.module}/../../manifests/csi-cinder-credentials.conf.tpl", {
-    auth_url   = "https://identity.fixture.invalid"
-    region     = "fixture-region"
-    project_id = "fixture-project"
-    app_id     = "fixture-app-id"
-    app_secret = "fixture-app-secret" # checkov:skip=CKV_SECRET_6:the tests look for this placeholder
-    app_name   = "fixture-app"
-  }) : null
+  # as ../../main.tf renders it
+  cloud_config = var.is_server ? {
+    cinder_credentials = templatefile("${path.module}/../../manifests/csi-cinder-credentials.conf.tpl", local.credentials)
+    controller = templatefile("${path.module}/../../manifests/occm-cloud.conf.tpl", merge(local.credentials, {
+      network_id          = "fixture-network"
+      subnet_id           = "fixture-subnet"
+      floating_network_id = "fixture-floating"
+      lb_provider         = "amphora"
+      manage_sg           = true
+    }))
+  } : null
 }
 
 locals {
@@ -234,7 +237,7 @@ locals {
         name          = "zoned"
         reclaimPolicy = "Delete"
         is_default    = false
-        parameters    = { availability = "", type = "high-speed" }
+        parameters    = { availability = "", type = "high-speed", "csi.storage.k8s.io/fstype" = "ext4", encrypted = "true" }
       })
     },
     { for f in fileset("${path.module}/../../manifests", "*.{yml,yaml}") : f => file("${path.module}/../../manifests/${f}") },
@@ -249,15 +252,6 @@ locals {
     var.manifests,
   )
 
-  # what the module applies through the API, as main.tf renders it
-  cluster_secrets = templatefile("${path.module}/../../manifests/cloud-config-secrets.yaml.tpl", merge(local.credentials, {
-    network_id          = "fixture-network"
-    subnet_id           = "fixture-subnet"
-    floating_network_id = "fixture-floating"
-    lb_provider         = "amphora"
-    manage_sg           = true
-  }))
-
   rendered = templatefile("${path.module}/../../node/cloud-init.yaml.tpl", {
     image_prebuilt     = var.image_prebuilt
     node_config_script = file("${path.module}/../../node/rke2-node-config.py")
@@ -266,7 +260,7 @@ locals {
       private = tls_private_key.host.private_key_openssh
       public  = trimspace(tls_private_key.host.public_key_openssh)
     }
-    secrets_sha256          = nonsensitive(sha256(join("", [module.secrets.token, module.secrets.config, module.secrets.registries, module.secrets.cinder != null ? module.secrets.cinder : ""])))
+    secrets_sha256          = module.secrets.sha256
     cinder_node             = module.secrets.cinder_node
     rke2_version            = var.rke2_version
     rke2_conf               = var.rke2_config
@@ -332,23 +326,20 @@ output "rendered" {
   sensitive = true
 }
 
-# what the e2e pushes, standing in for tofu: config.yaml.d/50-secrets.yaml and registries.yaml before rke2 starts, the
-# cluster's Secrets once the API answers
+# what the e2e pushes, standing in for tofu: config.yaml.d/50-secrets.yaml, registries.yaml and the cloud
+# configurations before rke2 starts
 output "secrets" {
   value = {
     config     = module.secrets.config
     registries = module.secrets.registries
     cinder     = module.secrets.cinder
+    occm       = module.secrets.cloud_controller
     token      = module.secrets.token
     token_user = var.is_server ? "server" : "node"
     bootstraps = var.bootstrap
     join       = var.is_first && !var.bootstrap ? "server: \"https://10.0.0.10:9345\"\n" : ""
   }
   sensitive = true
-}
-
-output "cluster_secrets" {
-  value = local.cluster_secrets
 }
 
 output "host_key" {

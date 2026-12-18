@@ -9,6 +9,10 @@ variable "ssh_authorized_keys" {
   type        = list(string)
   default     = []
   description = "The first is the instances' keypair; tofu pushes the others over SSH, so changing them replaces no node."
+  validation {
+    condition     = length(var.ssh_authorized_keys) >= 1
+    error_message = "ssh_authorized_keys needs at least one key: the first is the instances' keypair, through which tofu pushes the secrets."
+  }
 }
 
 variable "floating_pool" {
@@ -108,6 +112,11 @@ variable "lb_provider" {
   type     = string
   default  = "amphora"
   nullable = false
+  validation {
+    # a value of the cloud controller's cloud.conf, written between quotes
+    condition     = can(regex("^[A-Za-z0-9_-]+$", var.lb_provider))
+    error_message = "lb_provider is an Octavia provider name, such as amphora or ovn."
+  }
 }
 
 variable "additional_san" {
@@ -170,6 +179,11 @@ variable "servers" {
       length(toset(var.servers[*].name)) == length(var.servers[*].name)
     )
     error_message = "server nodes must have unique names"
+  }
+  validation {
+    # tofu reaches every node through the server holding the floating IP, whichever it is, as the first one's user
+    condition     = length(distinct(var.servers[*].system_user)) == 1
+    error_message = "Every server has the same system_user."
   }
   validation {
     condition     = alltrue([for s in var.servers : alltrue([for t in s.node_taints : contains(["NoSchedule", "PreferNoSchedule", "NoExecute"], t.effect)])])
@@ -250,9 +264,21 @@ variable "agents" {
     error_message = "The taint effect must be one of: NoSchedule, PreferNoSchedule, NoExecute."
   }
   validation {
-    # CoreDNS runs on untainted agents only (main.tf's agent_replica)
+    # CoreDNS runs on untainted agents only (system_replicas)
     condition     = sum(concat([0], [for a in var.agents : a.nodes_count if length(a.node_taints) == 0])) >= 1
     error_message = "CoreDNS runs on the agents only: at least one agent node without taints."
+  }
+}
+
+variable "system_replicas" {
+  type        = number
+  default     = 2
+  description = "CoreDNS and metrics-server replicas, one per agent without taints: 1 with a single such agent."
+  validation {
+    condition = var.system_replicas >= 1 && var.system_replicas <= sum(concat([0], [
+      for a in var.agents : a.nodes_count if length(a.node_taints) == 0
+    ]))
+    error_message = "system_replicas is between 1 and the number of agent nodes without taints."
   }
 }
 
@@ -381,6 +407,11 @@ variable "manifests_folder" {
 variable "manifests" {
   type    = map(string)
   default = {}
+  validation {
+    # the servers deploy the top level of their manifests folder alone, and patches/ holds the bundled charts' values
+    condition     = alltrue([for k in keys(var.manifests) : can(regex("^(patches/)?[A-Za-z0-9._-]+\\.ya?ml$", k))])
+    error_message = "A manifests key is a file name ending in .yaml or .yml, or patches/<chart>.yaml for a bundled chart's values."
+  }
 }
 
 variable "cluster_id" {
@@ -417,6 +448,12 @@ variable "agent_removal_timeout" {
   type        = string
   default     = null
   description = "How long a destroyed agent waits for SSH to drain it and delete its Node; null keeps the Node."
+}
+
+variable "etcd_snapshots_force_destroy" {
+  type        = bool
+  default     = false
+  description = "Whether destroying the snapshots' container also deletes the snapshots it holds."
 }
 
 variable "etcd_snapshots_in_object_store" {

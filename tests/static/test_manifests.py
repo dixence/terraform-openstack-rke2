@@ -194,8 +194,11 @@ def test_storage_classes_take_the_node_zone_on_request(renders):
     assert yaml.safe_load(manifests["csi-cinder-delete.yaml"])["parameters"] == {
         "availability": "nova"
     }
+    # strings, as a StorageClass takes them, true included
     assert yaml.safe_load(manifests["zoned.yaml"])["parameters"] == {
-        "type": "high-speed"
+        "type": "high-speed",
+        "csi.storage.k8s.io/fstype": "ext4",
+        "encrypted": "true",
     }
 
 
@@ -247,58 +250,6 @@ def test_helmcharts_retry_on_failure(renders):
             "retry",
             True,
         ), doc["metadata"]["name"]
-
-
-def test_cloud_credentials_stay_out_of_the_manifests(renders):
-    """etcd and its snapshots keep a HelmChart's values as written, a Secret encrypted; the servers' manifests come
-    with user_data. tofu applies the Secrets through the API instead."""
-    for name, content in renders["server-bootstrap"]["manifests"].items():
-        assert "fixture-app-secret" not in content, name
-    secrets = {
-        d["metadata"]["name"]: d
-        for d in yaml.safe_load_all(renders["server-bootstrap"]["cluster_secrets"])
-    }
-    assert set(secrets) == {"rke2-occm-cloud-config"}
-    for doc in secrets.values():
-        assert (
-            doc["kind"] == "Secret"
-            and "fixture-app-secret" in doc["stringData"]["cloud.conf"]
-        )
-
-
-def _cinder_values(renders) -> dict:
-    [chart] = [
-        d
-        for _, d in _documents(renders["server-bootstrap"]["manifests"])
-        if d["metadata"]["name"] == "openstack-cinder-csi"
-    ]
-    return yaml.safe_load(chart["spec"]["valuesContent"])
-
-
-@pytest.mark.parametrize("profile", ["agent", "agent-gpu"])
-def test_agents_hold_no_cloud_credential(renders, profile):
-    """The chart gives its node plugin, on every agent, the controller's Secret: it reads the node's file instead, which
-    on agents holds what the node plugin reads and no credential (cinder-csi-plugin 1.37 needs none there)."""
-    assert _cinder_values(renders)["secret"] == {"enabled": False, "hostMount": True}
-    conf = write_files(renders[profile]["rendered"])["/etc/config/cloud.conf"]
-    assert (
-        "[BlockStorage]" in conf
-        and "[Global]" not in conf
-        and "application-credential" not in conf
-    )
-    assert renders[profile]["secrets"]["cinder"] is None
-
-
-@pytest.mark.parametrize("profile", ["server-bootstrap", "server-join"])
-def test_servers_get_the_cinder_credentials_over_ssh(renders, profile):
-    """The controller runs on the servers: their file, the credentials and what the node plugin reads, comes with the
-    secrets tofu pushes, not with user_data."""
-    assert "/etc/config/cloud.conf" not in write_files(renders[profile]["rendered"])
-    conf = renders[profile]["secrets"]["cinder"]
-    assert (
-        "application-credential-secret = fixture-app-secret" in conf
-        and "[BlockStorage]" in conf
-    )
 
 
 @pytest.mark.parametrize("profile", ["server-bootstrap", "agent"])

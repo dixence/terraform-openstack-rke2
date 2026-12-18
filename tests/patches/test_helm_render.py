@@ -9,7 +9,14 @@ from pathlib import Path
 
 import yaml
 
-from helpers import chart_archive, merge_patch, run
+from helpers import (
+    PATCHES_DIR,
+    RENDER_VARS,
+    chart_archive,
+    merge_patch,
+    render_patch_tpl,
+    run,
+)
 
 # a limit near the working set makes the kernel evict the binary's page cache and re-read it from disk in a loop
 MIN_MEMORY_LIMIT = 32 * 1024**2
@@ -191,3 +198,38 @@ def test_helm_render(version, concrete_patches, charts_cache, tmp_path):
     assert not problems, f"helm render checks failed for {version}:\n" + "\n".join(
         problems
     )
+
+
+def test_a_single_replica_answers_through_its_rollout(version, charts_cache, tmp_path):
+    """One untainted agent: the successor of CoreDNS and metrics-server starts before the replica stops, on the same
+    node, which no required anti-affinity forbids."""
+    for chart, name in (
+        ("rke2-coredns", "rke2-coredns-rke2-coredns"),
+        ("rke2-metrics-server", "rke2-metrics-server"),
+    ):
+        patch = tmp_path / f"{chart}.patch.yaml"
+        patch.write_text(
+            render_patch_tpl(
+                PATCHES_DIR / f"{chart}.yaml.tpl", {**RENDER_VARS, "agent_replica": 1}
+            )
+        )
+        docs = _render(
+            chart,
+            charts_cache[version] / f"{chart}.yaml",
+            patch,
+            version,
+            tmp_path / chart,
+        )
+        [deployment] = [
+            d
+            for d in docs
+            if d["kind"] == "Deployment" and d["metadata"]["name"] == name
+        ]
+        strategy = deployment["spec"]["strategy"]["rollingUpdate"]
+        assert (strategy["maxSurge"], strategy["maxUnavailable"]) == (1, 0), chart
+        anti = (
+            deployment["spec"]["template"]["spec"]
+            .get("affinity", {})
+            .get("podAntiAffinity", {})
+        )
+        assert not anti.get("requiredDuringSchedulingIgnoredDuringExecution"), chart

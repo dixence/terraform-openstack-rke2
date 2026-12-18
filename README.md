@@ -48,8 +48,8 @@ telemetry: install your own. RuntimeClasses come from the pools
 (`runtime_classes`, `gpu.runtime_class`). Every node runs UFW with the
 security groups' rules (`rules_*`): a port your workloads open on the nodes
 needs one. Node ports answer on the agents only. CoreDNS and metrics-server run on
-the agents too, one per untainted agent node and two at most: a cluster has at
-least one agent without taints. CoreDNS's autoscaler and the volume snapshot
+the agents too, `system_replicas` of each, one per untainted agent node: a
+cluster has at least one agent without taints. CoreDNS's autoscaler and the volume snapshot
 controller run on the agents as well: the servers keep etcd, the control plane,
 the cloud controller, the Cinder controller and Cilium's operator, as RKE2 and
 the upstream charts place them.
@@ -391,7 +391,8 @@ one.
    | `servers_firewall`, `cni` | none |
 
    Keep `security_groups` true. `etcd_snapshots_in_object_store = false` destroys the `CLUSTER-etcd-snapshots`
-   container v5 made, with what it holds. The Infomaniak classes drop the `sc-` prefix. Hubble is off, as in RKE2:
+   container v5 made, once empty or with `etcd_snapshots_force_destroy`. The Infomaniak classes drop the `sc-` prefix.
+   Hubble is off, as in RKE2:
 
    ```hcl
    cilium_values = {
@@ -460,11 +461,11 @@ one.
    kubectl drain NODE --ignore-daemonsets --delete-emptydir-data
    tofu apply -concise -destroy -target='module.rke2.module.servers["NAME"].openstack_compute_instance_v2.instance[0]'
    kubectl delete node NODE
-   tofu apply -concise -target='module.rke2.module.servers["NAME"]' -target=module.rke2.terraform_data.cluster_secrets
+   tofu apply -concise -target='module.rke2.module.servers["NAME"]'
    ```
 
-   Then each other server the same way, without `-target=module.rke2.terraform_data.cluster_secrets`. A single
-   server skips the drain and the node deletion: the cluster stops meanwhile and comes back on its rke2 volume.
+   Then each other server the same way. A single server skips the drain and the node deletion: the cluster stops
+   meanwhile and comes back on its rke2 volume.
 10. Replace the agents the same way, one at a time. A v5 agent whose rke2 restarts meanwhile cannot rejoin: replace
     it next.
 
@@ -490,7 +491,7 @@ one.
        kubectl drain NODE --ignore-daemonsets --delete-emptydir-data
        tofu apply -concise -destroy -target='module.rke2.module.servers["NAME"].openstack_compute_instance_v2.instance[0]'
        kubectl delete node NODE
-       tofu apply -concise -replace=module.rke2.openstack_identity_application_credential_v3.rke2 -replace='module.rke2.openstack_identity_ec2_credential_v3.s3[0]' -target='module.rke2.module.servers["NAME"]' -target=module.rke2.terraform_data.cluster_secrets
+       tofu apply -concise -replace=module.rke2.openstack_identity_application_credential_v3.rke2 -replace='module.rke2.openstack_identity_ec2_credential_v3.s3[0]' -target='module.rke2.module.servers["NAME"]'
        ```
     2. The token, on the server the floating IP leads to. No other server may restart until it is replaced:
 

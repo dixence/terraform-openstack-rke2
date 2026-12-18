@@ -25,10 +25,34 @@ spec:
         memory: 64Mi
       limits:
         memory: 64Mi
+    # cloud.conf from the server it runs on (../node/hooks.tf): without that file, it does not start
     secret:
-      enabled: true
-      create: false
-      name: rke2-occm-cloud-config
+      enabled: false
+    # the file's owner
+    podSecurityContext:
+      runAsUser: 1001
+    # the chart's two volumes, which a list given here replaces, and that file
+    extraVolumes:
+      - name: flexvolume-dir
+        hostPath:
+          path: /usr/libexec/kubernetes/kubelet-plugins/volume/exec
+      - name: k8s-certs
+        hostPath:
+          path: /etc/kubernetes/pki
+      - name: cloud-config
+        hostPath:
+          path: /etc/config/occm.conf
+          type: File
+    extraVolumeMounts:
+      - name: flexvolume-dir
+        mountPath: /usr/libexec/kubernetes/kubelet-plugins/volume/exec
+        readOnly: true
+      - name: k8s-certs
+        mountPath: /etc/kubernetes/pki
+        readOnly: true
+      - name: cloud-config
+        mountPath: /etc/config/cloud.conf
+        readOnly: true
     controllerExtraArgs: |-
       - --use-service-account-credentials=false
     cluster:

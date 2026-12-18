@@ -77,12 +77,18 @@ bootcmd:
     set -e
     KEYRING=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
     LIST=/etc/apt/sources.list.d/nvidia-container-toolkit.list
-    if [ ! -f "$LIST" ]; then
+    # each download whole before it is used, the list in place last: a failed boot tries again at the next one
+    if [ ! -s "$LIST" ]; then
       mkdir -p /usr/share/keyrings
       fetch() { curl -fsSL "$1" 2>/dev/null || wget -qO- "$1"; }
-      fetch https://nvidia.github.io/libnvidia-container/gpgkey | gpg --dearmor -o "$KEYRING"
-      fetch https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list \
-        | sed "s#deb https://#deb [signed-by=$KEYRING] https://#g" > "$LIST"
+      tmp=$(mktemp -d)
+      fetch https://nvidia.github.io/libnvidia-container/gpgkey > "$tmp/gpgkey"
+      gpg --batch --yes --dearmor -o "$KEYRING" "$tmp/gpgkey"
+      fetch https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list > "$tmp/list"
+      grep -q '^deb ' "$tmp/list"
+      sed "s#deb https://#deb [signed-by=$KEYRING] https://#g" "$tmp/list" > "$LIST.new"
+      mv "$LIST.new" "$LIST"
+      rm -rf "$tmp"
     fi
 %{ endif ~}
 
@@ -237,15 +243,14 @@ write_files:
     }
     _data_charts_ready() { _dcr=$(_rke2_data_dir) && _charts_ready "$_dcr/charts"; }
 %{ if is_server ~}
-# installed by runcmd on a server joining a cluster: rke2 writes passwd's lines in any order and, comparing bytes,
-# refuses to start on a copy newer than the datastore's. Without one it takes the datastore's, at every start
+# RKE2 compares passwd byte for byte. A reordered local copy can block startup,
+# so joining servers reload the authoritative copy from the datastore.
 - path: /opt/rke2/passwd-from-datastore.conf
   content: |
     [Service]
     ExecStartPre=/bin/rm -f /var/lib/rancher/rke2/server/cred/passwd
-# rke2 starts only once etcd's and kube-apiserver's pod sandboxes are its manifests', polling every 20 s and removing
-# any other it finds (pkg/executor/staticpod/spw.go): those of the previous boot cost a server 40 to 60 s per reboot.
-# Ordered after rke2, it stops before it, once the kubelet's graceful shutdown stopped the pods and while containerd runs
+# Stale static pod sandboxes delay RKE2 startup. Stop this unit before RKE2
+# so containerd is still available to remove them after the pods shut down.
 - path: /etc/systemd/system/rke2-static-pods-cleanup.service
   permissions: "0644"
   owner: root:root
@@ -326,9 +331,8 @@ write_files:
           value: "true"
         - name: vip_leasename
           value: plndr-cp-lock
-        # the controllers' own lease timings. At 5/3/1 s an API slow for 3 s (an etcd snapshot, a GC pause) moved the
-        # VIP, reset every connection through it and made every client relist: 1,782 moves on a 2 vCPU cluster by
-        # 2026-11-06, 2 in the month after at 15/10/2 s. The price: a dead holder's VIP comes back up to 15 s later
+        # Match the controller lease timings so brief API stalls do not move the VIP
+        # and reset client connections. Failover can take a full lease interval.
         - name: vip_leaseduration
           value: "15"
         - name: vip_renewdeadline
@@ -337,9 +341,8 @@ write_files:
           value: "2"
         - name: enable_node_labeling
           value: "true"
-        # IPVS spreads the VIP's API connections over every server. lb_fwdmethod local sent them all to the holder's
-        # own kube-apiserver; masquerade forwards them, with conntrack following them (90-kube-vip.conf), else UFW
-        # drops the client's FIN as invalid and a client reusing the port meets the stale IPVS entry
+        # Masquerade lets IPVS forward API connections to all servers. Conntrack
+        # keeps UFW from dropping the FIN and leaving a stale IPVS entry.
         - name: lb_enable
           value: "true"
         - name: lb_port
@@ -745,7 +748,7 @@ runcmd:
   - bash -c 'source /usr/local/bin/cloud-init-wait.sh && wait_for "chart manifests" "_charts_ready /var/lib/rancher/rke2/server/manifests" 1 300' || exit 1
   - /usr/local/bin/customize-charts.sh /var/lib/rancher/rke2/server/manifests || exit 1
   - >
-    for f in /opt/rke2/manifests/*.yaml; do [ -e "$f" ] || continue; mv -v -t /var/lib/rancher/rke2/server/manifests "$f" || exit 1; done;
+    for f in /opt/rke2/manifests/*.yaml /opt/rke2/manifests/*.yml; do [ -e "$f" ] || continue; mv -v -t /var/lib/rancher/rke2/server/manifests "$f" || exit 1; done;
   - ls /var/lib/rancher/rke2/server/manifests
   - bash -c 'source /usr/local/bin/cloud-init-wait.sh && wait_for "rke2-server active" "systemctl is-active -q rke2-server.service" 3 200' || exit 1
   %{~ if is_first ~}

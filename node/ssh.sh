@@ -53,7 +53,10 @@ reachable() {
 
 reachable
 if [ "${RERUN:-}" != 1 ]; then
-  exec ssh -F "$dir/config" node "$1"
+  # not exec: the trap removes the config and the known hosts once it ends
+  code=0
+  ssh -F "$dir/config" node "$1" || code=$?
+  exit "$code"
 fi
 for attempt in 1 2 3; do
   code=0

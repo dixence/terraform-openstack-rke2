@@ -18,11 +18,12 @@ locals {
   }]
 }
 
-resource "null_resource" "agent_remove" {
+# drains and deletes its agent's Node when that agent goes; its connection settings change in place
+resource "terraform_data" "agent_remove" {
   count = !var.is_server && var.agent_removal_timeout != null ? var.nodes_count : 0
 
-  triggers = {
-    agent        = openstack_compute_instance_v2.instance[count.index].id
+  triggers_replace = [openstack_compute_instance_v2.instance[count.index].id]
+  input = {
     name         = openstack_compute_instance_v2.instance[count.index].name
     bastion_host = var.bastion_host
     bastion_key  = var.bastion_host_key
@@ -31,21 +32,30 @@ resource "null_resource" "agent_remove" {
   }
 
   connection {
-    host = self.triggers.bastion_host
+    host = self.output.bastion_host
     # tofu's SSH takes one key: the servers' current one, first of the keys they may present
-    host_key = split("\n", self.triggers.bastion_key)[0]
-    user     = self.triggers.user
+    host_key = split("\n", self.output.bastion_key)[0]
+    user     = self.output.user
     agent    = true
-    timeout  = self.triggers.timeout
+    timeout  = self.output.timeout
   }
 
   provisioner "remote-exec" {
     when       = destroy
     on_failure = continue
     inline = [
-      "sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml drain ${lower(self.triggers.name)} --ignore-daemonsets --delete-emptydir-data --timeout=60s || true",
-      "sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml delete node ${lower(self.triggers.name)}"
+      "sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml drain ${lower(self.output.name)} --ignore-daemonsets --delete-emptydir-data --timeout=60s || true",
+      "sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml delete node ${lower(self.output.name)}"
     ]
+  }
+}
+
+# the previous hook, forgotten without running its destroy
+removed {
+  from = null_resource.agent_remove
+
+  lifecycle {
+    destroy = false
   }
 }
 
@@ -70,16 +80,18 @@ resource "terraform_data" "secrets" {
       BOOTSTRAPS = local.bootstraps[count.index] ? "1" : ""
       JOIN       = local.join[count.index]
       CINDER     = module.secrets.cinder != null ? module.secrets.cinder : ""
+      OCCM       = module.secrets.cloud_controller != null ? module.secrets.cloud_controller : ""
       REGISTRIES = module.secrets.registries
       CONFIG     = module.secrets.config
     })
     command = <<-EOT
       set -eu
-      # folder, file, content: again when the node reboots under it (cloud-init's package_reboot_if_required)
+      # folder, file, content, owner (root by default): again when the node reboots under it (cloud-init's
+      # package_reboot_if_required)
       push() {
         for attempt in 1 2 3; do
           code=0
-          printf '%s' "$3" | bash ${path.module}/ssh.sh "sudo sh -c 'umask 077 && mkdir -p $1 && cat > $1/.$2 && mv $1/.$2 $1/$2'" || code=$?
+          printf '%s' "$3" | bash ${path.module}/ssh.sh "sudo sh -c 'umask 077 && mkdir -p $1 && cat > $1/.$2 && chown $${4:-0} $1/.$2 && mv $1/.$2 $1/$2'" || code=$?
           [ "$code" = 255 ] || return "$code"
           sleep 10
         done
@@ -87,6 +99,8 @@ resource "terraform_data" "secrets" {
       }
       push /etc/rancher rke2-node-config.json "$NODE"
       [ -z "$CINDER" ] || push /etc/config cloud.conf "$CINDER"
+      # owned by OCCM's user (../manifests/cloud-controller-openstack.yaml.tpl)
+      [ -z "$OCCM" ] || push /etc/config occm.conf "$OCCM" 1001
       [ -z "$JOIN" ] || push /etc/rancher/rke2/config.yaml.d 40-join.yaml "$JOIN"
       push /etc/rancher/rke2 registries.yaml "$REGISTRIES"
       # the hash of rke2's CA, which the bastion, a server, writes in its token once rke2 runs, waited for as long as

@@ -89,6 +89,19 @@ def render_patch_tpl(tpl_path: Path, variables: Optional[Dict] = None) -> str:
         replace_ternary,
         content,
     )
+
+    def replace_if(match: re.Match) -> str:
+        # a placeholder takes the else branch; test_helm_render renders the other
+        val = variables[match.group(1)]
+        return match.group(3) if val == int(match.group(2)) else match.group(4)
+
+    # templatefile's %{ if <var> == <int> ~} ... %{ else ~} ... %{ endif ~}, each directive a line of its own
+    content = re.sub(
+        r"^%\{ if (\w+) == (\d+) ~\}\n(.*?)^%\{ else ~\}\n(.*?)^%\{ endif ~\}\n",
+        replace_if,
+        content,
+        flags=re.S | re.M,
+    )
     for key, value in variables.items():
         if isinstance(value, bool):
             rendered = "true" if value else "false"

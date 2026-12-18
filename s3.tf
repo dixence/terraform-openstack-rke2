@@ -6,7 +6,7 @@ resource "openstack_objectstorage_container_v1" "etcd_snapshots" {
 
   name          = "${var.name}-etcd-snapshots"
   region        = var.object_store_region
-  force_destroy = true
+  force_destroy = var.etcd_snapshots_force_destroy
 }
 
 # the container of the file-system backups Velero stopped making in 2024: forgotten, not destroyed, so that what it

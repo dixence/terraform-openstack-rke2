@@ -30,6 +30,12 @@ output "restore_cmd" {
   sensitive = true
 }
 
+# the files tofu pushes to every server under /etc/config, for a server joined without it (occm.conf owned by uid 1001)
+output "servers_cloud_config" {
+  value     = module.servers[var.servers[0].name].cloud_config
+  sensitive = true
+}
+
 # the host keys tofu made, which ssh checks without a known_hosts file to keep
 output "ssh_cmd" {
   value     = "ssh -o UserKnownHostsFile=/dev/null -o 'KnownHostsCommand=/bin/echo %H ${local.servers_host_key.public}' -o StrictHostKeyChecking=yes ${var.servers[0].system_user}@${local.external_ip}"

@@ -23,36 +23,32 @@ locals {
     nodeport_cidr    = var.subnet_agents_cidr
   }))
 
-  # Cinder CSI's credentials, pushed to the servers with their secrets (node/secrets): the chart mounts the node's file
-  cinder_credentials = templatefile("${path.module}/manifests/csi-cinder-credentials.conf.tpl", {
+  credentials = {
     auth_url   = var.identity_endpoint
     region     = openstack_identity_application_credential_v3.rke2.region
     project_id = openstack_identity_application_credential_v3.rke2.project_id
     app_id     = openstack_identity_application_credential_v3.rke2.id
     app_secret = openstack_identity_application_credential_v3.rke2.secret
     app_name   = openstack_identity_application_credential_v3.rke2.name
-  })
-
-  # what OCCM reads, applied through the API (hooks.tf)
-  cluster_secrets = templatefile("${path.module}/manifests/cloud-config-secrets.yaml.tpl", {
-    auth_url            = var.identity_endpoint
-    region              = openstack_identity_application_credential_v3.rke2.region
-    project_id          = openstack_identity_application_credential_v3.rke2.project_id
-    app_id              = openstack_identity_application_credential_v3.rke2.id
-    app_secret          = openstack_identity_application_credential_v3.rke2.secret
-    app_name            = openstack_identity_application_credential_v3.rke2.name
-    network_id          = openstack_networking_network_v2.net.id
-    subnet_id           = openstack_networking_subnet_v2.agents.id
-    floating_network_id = data.openstack_networking_network_v2.floating_net.id
-    lb_provider         = var.lb_provider
-    manage_sg           = var.security_groups
-  })
+  }
+  # what the Cinder and cloud controllers read, pushed to each server with its secrets (node/secrets): their charts
+  # mount the node's files
+  cloud_config = {
+    cinder_credentials = templatefile("${path.module}/manifests/csi-cinder-credentials.conf.tpl", local.credentials)
+    controller = templatefile("${path.module}/manifests/occm-cloud.conf.tpl", merge(local.credentials, {
+      network_id          = openstack_networking_network_v2.net.id
+      subnet_id           = openstack_networking_subnet_v2.agents.id
+      floating_network_id = data.openstack_networking_network_v2.floating_net.id
+      lb_provider         = var.lb_provider
+      manage_sg           = var.security_groups
+    }))
+  }
 
   external_ip      = openstack_networking_floatingip_v2.floating_ip.address
   internal_vip     = var.subnet_servers_vip != null ? var.subnet_servers_vip : cidrhost(var.subnet_servers_cidr, 4)
   operator_replica = length(var.servers) > 1 ? 2 : 1
-  # CoreDNS and metrics-server, on the agents only: one per untainted agent node, two at most
-  agent_replica = min(2, sum(concat([0], [for a in var.agents : a.nodes_count if length(a.node_taints) == 0])))
+  # CoreDNS and metrics-server, on the agents: a setting of its own, so that adding an agent leaves the servers alone
+  agent_replica = var.system_replicas
 
   agent_taint_tolerations = {
     for a in var.agents : a.name => [
@@ -140,15 +136,15 @@ module "servers" {
   is_persisted = length(var.servers) == 1 || (var.ff_grow_from_single_server && var.servers[0].name == each.value.name)
   bootstrap    = length(var.servers) == 1 ? true : var.bootstrap
 
-  nodes_count        = 1
-  flavor_name        = each.value.flavor_name
-  image_name         = each.value.image_name
-  image_uuid         = each.value.image_uuid
-  image_prebuilt     = each.value.image_prebuilt
-  boot_volume_size   = each.value.boot_volume_size
-  boot_volume_type   = each.value.boot_volume_type
-  registries         = var.registries
-  cinder_credentials = local.cinder_credentials
+  nodes_count      = 1
+  flavor_name      = each.value.flavor_name
+  image_name       = each.value.image_name
+  image_uuid       = each.value.image_uuid
+  image_prebuilt   = each.value.image_prebuilt
+  boot_volume_size = each.value.boot_volume_size
+  boot_volume_type = each.value.boot_volume_type
+  registries       = var.registries
+  cloud_config     = local.cloud_config
 
   availability_zones = coalesce(each.value.availability_zones, [])
   group_id           = each.value.group_id != null ? each.value.group_id : openstack_compute_servergroup_v2.servers.id
@@ -268,8 +264,8 @@ module "agents" {
   boot_volume_size = each.value.boot_volume_size
   boot_volume_type = each.value.boot_volume_type
   registries       = var.registries
-  # agents get no OpenStack credential: their Cinder node plugin needs none
-  cinder_credentials = null
+  # agents get no OpenStack credential: their Cinder node plugin needs none, the cloud controller runs on the servers
+  cloud_config = null
 
   availability_zones = coalesce(each.value.availability_zones, [])
   group_id           = each.value.group_id != null ? each.value.group_id : openstack_compute_servergroup_v2.agents.id

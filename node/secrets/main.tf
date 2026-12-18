@@ -25,10 +25,15 @@ variable "s3" {
   description = "The etcd snapshots' upload key, on servers. null without snapshots in an object store, and on agents"
 }
 
-variable "cinder_credentials" {
-  type        = string
+variable "cloud_config" {
+  type = object({
+    # the [Global] section of Cinder CSI's cloud.conf
+    cinder_credentials = string
+    # OCCM's cloud.conf
+    controller = string
+  })
   sensitive   = true
-  description = "Servers: the [Global] section of Cinder CSI's cloud.conf. null on agents"
+  description = "Servers: what the Cinder and cloud controllers read. null on agents"
 }
 
 variable "registries" {
@@ -48,15 +53,23 @@ locals {
     [Metadata]
     search-order = configDrive
   EOT
-}
 
-# /etc/rancher/rke2/config.yaml.d/50-secrets.yaml, which cloud-init waits for before it starts rke2. The token goes
-# apart (../hooks.tf), prefixed at push time with the hash of rke2's own CA
-output "config" {
-  value = yamlencode(merge(
+  # /etc/rancher/rke2/config.yaml.d/50-secrets.yaml, which cloud-init waits for before it starts rke2. The token goes
+  # apart (../hooks.tf), prefixed at push time with the hash of rke2's own CA
+  config = yamlencode(merge(
     var.agent_token != null ? { "agent-token" = var.agent_token } : {},
     var.s3 != null ? { "etcd-s3-access-key" = var.s3.access_key, "etcd-s3-secret-key" = var.s3.access_secret } : {},
   ))
+  # /etc/config/cloud.conf of a server, which the chart mounts from the node (hostMount)
+  cinder = var.cloud_config != null ? "${var.cloud_config.cinder_credentials}${local.cinder_block_storage}" : null
+  # /etc/config/occm.conf of a server, which OCCM's chart mounts from the node
+  controller = var.cloud_config != null ? var.cloud_config.controller : null
+  # /etc/rancher/rke2/registries.yaml, pushed before the config: rke2 reads it once, when it starts
+  registries = var.registries != null ? yamlencode(var.registries) : yamlencode({})
+}
+
+output "config" {
+  value     = local.config
   sensitive = true
 }
 
@@ -65,10 +78,25 @@ output "token" {
   sensitive = true
 }
 
-# /etc/config/cloud.conf of a server, which the chart mounts from the node (hostMount)
 output "cinder" {
-  value     = var.cinder_credentials != null ? "${var.cinder_credentials}${local.cinder_block_storage}" : null
+  value     = local.cinder
   sensitive = true
+}
+
+output "cloud_controller" {
+  value     = local.controller
+  sensitive = true
+}
+
+# in user_data: a change to what is pushed replaces the node, as rke2 and the controllers read it only when they start
+output "sha256" {
+  value = nonsensitive(sha256(join("", [
+    var.token,
+    local.config,
+    local.registries,
+    local.cinder != null ? local.cinder : "",
+    local.controller != null ? local.controller : "",
+  ])))
 }
 
 # /etc/config/cloud.conf of an agent, in its user_data: no credential, so that no agent holds one
@@ -76,8 +104,7 @@ output "cinder_node" {
   value = local.cinder_block_storage
 }
 
-# /etc/rancher/rke2/registries.yaml, pushed before the config: rke2 reads it once, when it starts
 output "registries" {
-  value     = var.registries != null ? yamlencode(var.registries) : yamlencode({})
+  value     = local.registries
   sensitive = true
 }

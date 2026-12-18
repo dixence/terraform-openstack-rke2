@@ -1,9 +1,10 @@
 # Copyright Idempotent Ltd, licensed under the Mozilla Public License Version 2.0.
 # SPDX-License-Identifier: MPL-2.0
 
-# the pushes: what references them comes once the node has its secrets, and again when it is rebuilt
-output "secrets" {
-  value = terraform_data.secrets[*].id
+# a server's files under /etc/config that its controllers read, as the push writes them (hooks.tf). null on agents
+output "cloud_config" {
+  value     = var.is_server ? { "cloud.conf" = module.secrets.cinder, "occm.conf" = module.secrets.cloud_controller } : null
+  sensitive = true
 }
 
 output "ids" {

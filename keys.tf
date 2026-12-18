@@ -9,8 +9,7 @@ locals {
     private = tls_private_key.servers_host_p384.private_key_openssh
     public  = trimspace(tls_private_key.servers_host_p384.public_key_openssh)
   }
-  # what tofu accepts from a server, one key a line: a server replaced one at a time is reached through the VIP's
-  # holder, which may still carry the Ed25519 key of the servers made before the P-384 one
+  # During a rolling upgrade the VIP can reach a server with either host key.
   servers_known_keys = join("\n", [local.servers_host_key.public, trimspace(tls_private_key.servers_host.public_key_openssh)])
 }
 
@@ -31,8 +30,8 @@ resource "tls_private_key" "servers_host_p384" {
   ecdsa_curve = "P384"
 }
 
-# the servers' host key before the P-384 one, at the address it had: only accepted, never given to a server. It goes
-# once no cluster runs a server made with it
+# Keep the original resource address to preserve the trusted Ed25519 key in state.
+# New servers receive only the P-384 key.
 resource "tls_private_key" "servers_host" {
   algorithm = "ED25519"
 }

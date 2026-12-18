@@ -64,11 +64,11 @@ resource "tls_private_key" "host" {
 module "secrets" {
   source = "./secrets"
 
-  token              = var.rke2_token
-  agent_token        = var.rke2_agent_token
-  s3                 = var.s3 == null ? null : { access_key = var.s3.access_key, access_secret = var.s3.access_secret }
-  cinder_credentials = var.cinder_credentials
-  registries         = var.registries
+  token        = var.rke2_token
+  agent_token  = var.rke2_agent_token
+  s3           = var.s3 == null ? null : { access_key = var.s3.access_key, access_secret = var.s3.access_secret }
+  cloud_config = var.cloud_config
+  registries   = var.registries
 }
 
 resource "openstack_compute_instance_v2" "instance" {
@@ -127,7 +127,7 @@ resource "openstack_compute_instance_v2" "instance" {
     rke2_conf          = var.rke2_config != null ? var.rke2_config : ""
     rke2_device        = var.rke2_volume_device
     is_server          = var.is_server
-    secrets_sha256     = nonsensitive(sha256(join("", [module.secrets.token, module.secrets.config, module.secrets.registries, module.secrets.cinder != null ? module.secrets.cinder : ""])))
+    secrets_sha256     = module.secrets.sha256
     cinder_node        = module.secrets.cinder_node
     is_first           = var.is_first && count.index == 0
     internal_vip       = var.internal_vip

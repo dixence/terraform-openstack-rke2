@@ -93,13 +93,16 @@ variable "bastion_host" {
   type = string
 }
 
-variable "cinder_credentials" {
-  type        = string
+variable "cloud_config" {
+  type = object({
+    cinder_credentials = string
+    controller         = string
+  })
   sensitive   = true
-  description = "Servers: the [Global] section of Cinder CSI's cloud.conf, pushed with the secrets. null on agents"
+  description = "Servers: what the Cinder and cloud controllers read (secrets/), pushed with the secrets. null on agents"
   validation {
-    condition     = (var.cinder_credentials != null) == var.is_server
-    error_message = "Servers need cinder_credentials, agents never get them."
+    condition     = (var.cloud_config != null) == var.is_server
+    error_message = "Servers need cloud_config, agents never get it."
   }
 }
 

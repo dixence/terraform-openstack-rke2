@@ -10,10 +10,11 @@ provisioner: cinder.csi.openstack.org
 volumeBindingMode: WaitForFirstConsumer
 allowVolumeExpansion: true
 reclaimPolicy: ${reclaimPolicy}
-# availability nova unless a class says otherwise: "" leaves the zone to the pod's node, as zoned regions need
+# availability nova unless a class says otherwise: "" leaves the zone to the pod's node, as zoned regions need. Quoted,
+# as a StorageClass takes strings only
 parameters:
   %{~ for k, v in merge({ availability = "nova" }, parameters) ~}
   %{~ if v != "" ~}
-  ${k}: ${v}
+  ${jsonencode(k)}: ${jsonencode(v)}
   %{~ endif ~}
   %{~ endfor ~}

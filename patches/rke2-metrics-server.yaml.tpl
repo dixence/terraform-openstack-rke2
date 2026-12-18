@@ -4,6 +4,11 @@ replicas: ${agent_replica}
 updateStrategy:
   type: RollingUpdate
   rollingUpdate:
+%{ if agent_replica == 1 ~}
+    # a single replica: its successor starts first, on the same agent if need be
+    maxSurge: 1
+    maxUnavailable: 0
+%{ else ~}
     maxSurge: 0
     maxUnavailable: 1
 affinity:
@@ -13,6 +18,7 @@ affinity:
           matchLabels:
             app.kubernetes.io/name: rke2-metrics-server
         topologyKey: kubernetes.io/hostname
+%{ endif ~}
 # maxUnavailable rather than upstream's minAvailable 1, which would block a single replica's drain for good
 podDisruptionBudget:
   enabled: true
