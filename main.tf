@@ -149,13 +149,12 @@ module "servers" {
   availability_zones = coalesce(each.value.availability_zones, [])
   group_id           = each.value.group_id != null ? each.value.group_id : openstack_compute_servergroup_v2.servers.id
 
-  rke2_version       = each.value.rke2_version
-  rke2_config        = each.value.rke2_config
-  rke2_token         = random_password.rke2_token.result
-  rke2_agent_token   = random_password.rke2_agent_token.result
-  rke2_volume_size   = each.value.rke2_volume_size
-  rke2_volume_type   = each.value.rke2_volume_type
-  rke2_volume_device = each.value.rke2_volume_device
+  rke2_version     = each.value.rke2_version
+  rke2_config      = each.value.rke2_config
+  rke2_token       = random_password.rke2_token.result
+  rke2_agent_token = random_password.rke2_agent_token.result
+  rke2_volume_size = each.value.rke2_volume_size
+  rke2_volume_type = each.value.rke2_volume_type
 
   s3                = local.s3
   backup_schedule   = var.backup_schedule
@@ -270,12 +269,11 @@ module "agents" {
   availability_zones = coalesce(each.value.availability_zones, [])
   group_id           = each.value.group_id != null ? each.value.group_id : openstack_compute_servergroup_v2.agents.id
 
-  rke2_version       = each.value.rke2_version
-  rke2_config        = each.value.rke2_config
-  rke2_token         = random_password.rke2_agent_token.result
-  rke2_volume_size   = each.value.rke2_volume_size
-  rke2_volume_type   = each.value.rke2_volume_type
-  rke2_volume_device = each.value.rke2_volume_device
+  rke2_version     = each.value.rke2_version
+  rke2_config      = each.value.rke2_config
+  rke2_token       = random_password.rke2_agent_token.result
+  rke2_volume_size = each.value.rke2_volume_size
+  rke2_volume_type = each.value.rke2_volume_type
 
   system_user         = each.value.system_user
   keypair_name        = openstack_compute_keypair_v2.key.name

@@ -3,7 +3,16 @@
 
 """cloud-init schema on every rendered user_data and shellcheck on every script a node runs."""
 
+import re
+
 from nodes import NODE_DIR, PROFILES, write_files
+
+
+def test_no_section_replaces_another(renders):
+    """YAML keeps the last of two equal keys and cloud-init's schema says nothing of it."""
+    for name in PROFILES:
+        sections = re.findall(r"(?m)^([a-z_]+):", renders[name]["rendered"])
+        assert sorted(sections) == sorted(set(sections)), name
 
 
 def test_cloud_init_schema(renders, tools, tmp_path):

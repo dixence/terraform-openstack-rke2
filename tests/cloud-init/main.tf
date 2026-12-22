@@ -264,7 +264,7 @@ locals {
     cinder_node             = module.secrets.cinder_node
     rke2_version            = var.rke2_version
     rke2_conf               = var.rke2_config
-    rke2_device             = "/dev/vdb"
+    rke2_volume_size        = 10
     is_server               = var.is_server
     is_first                = var.is_first || var.bootstrap
     internal_vip            = "10.0.0.10"

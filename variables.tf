@@ -160,7 +160,6 @@ variable "servers" {
     rke2_config        = optional(string)
     rke2_volume_size   = number
     rke2_volume_type   = optional(string)
-    rke2_volume_device = optional(string)
     node_taints = optional(list(object({
       key    = string
       value  = optional(string)
@@ -208,7 +207,6 @@ variable "agents" {
     rke2_config        = optional(string)
     rke2_volume_size   = number
     rke2_volume_type   = optional(string)
-    rke2_volume_device = optional(string)
     node_taints = optional(list(object({
       key    = string
       value  = optional(string)

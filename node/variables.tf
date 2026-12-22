@@ -178,12 +178,6 @@ variable "rke2_volume_type" {
   type = string
 }
 
-variable "rke2_volume_device" {
-  type     = string
-  default  = "/dev/sdb"
-  nullable = false
-}
-
 variable "backup_schedule" {
   type    = string
   default = null

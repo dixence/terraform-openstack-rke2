@@ -125,7 +125,7 @@ resource "openstack_compute_instance_v2" "instance" {
     host_key           = local.host_keys[count.index]
     rke2_version       = var.rke2_version
     rke2_conf          = var.rke2_config != null ? var.rke2_config : ""
-    rke2_device        = var.rke2_volume_device
+    rke2_volume_size   = var.rke2_volume_size
     is_server          = var.is_server
     secrets_sha256     = module.secrets.sha256
     cinder_node        = module.secrets.cinder_node

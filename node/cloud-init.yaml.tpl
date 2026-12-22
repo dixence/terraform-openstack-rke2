@@ -10,7 +10,7 @@ growpart:
 fs_setup:
   - label: rke2_data
     filesystem: ext4
-    device: ${rke2_device}
+    device: /dev/disk/rke2-volume
 # no mounts as managed by systemd
 
 # the host key tofu pins before it pushes the node's secrets over SSH
@@ -71,6 +71,23 @@ bootcmd:
     if ssh -Q kex | grep -qx mlkem768x25519-sha256; then kex=mlkem768x25519-sha256
     else kex=sntrup761x25519-sha512@openssh.com; fi
     echo "KexAlgorithms $kex" > /etc/ssh/sshd_config.d/10-rke2-kex.conf
+  # The kernel names the disks in any order, at the first boot too: the rke2 volume is the disk with its label, else the
+  # one blank disk of its size, so a disk that holds anything is never taken for it. Runs before fs_setup.
+  - |
+    udevadm settle
+    rke2_volume=$(readlink -e /dev/disk/by-label/rke2_data || lsblk -bdnpro NAME,SIZE,TYPE | while read -r disk bytes type; do
+      # rounded up: an encrypted volume is a few MiB short of its size
+      [ "$type" = disk ] && [ $(((bytes + 1073741823) / 1073741824)) -eq ${rke2_volume_size} ] || continue
+      blkid -p "$disk" > /dev/null 2>&1
+      [ $? -ne 2 ] || echo "$disk"
+    done)
+    if [ -e "$rke2_volume" ]; then
+      ln -sfn "$rke2_volume" /dev/disk/rke2-volume
+    else
+      echo "FATAL: the rke2 volume is the one blank disk of ${rke2_volume_size} GiB, $(hostname) has:" $rke2_volume
+      lsblk
+      exit 1
+    fi
 %{ if gpu.enabled ~}
   # Add NVIDIA container toolkit apt repo before package installs (bootcmd runs early).
   - |
