@@ -25,6 +25,7 @@ YQ_VERSION = "4.54.1"
 PATCH_VARS = {
     "operator_replica": "<value:int>",
     "agent_replica": "<value:int>",
+    "failover_seconds": "<value:int>",
     "cluster_name": "<value:string>",
     "cluster_id": "<value:int>",
     "kube_proxy": "<value:bool>",
@@ -65,6 +66,7 @@ def yq_bin() -> str:
 RENDER_VARS = {
     "operator_replica": 2,
     "agent_replica": 2,
+    "failover_seconds": 30,
     "cluster_name": "fixture",
     "cluster_id": 1,
     "kube_proxy": False,

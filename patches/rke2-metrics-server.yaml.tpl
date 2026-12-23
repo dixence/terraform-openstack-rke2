@@ -1,6 +1,15 @@
-# metrics-server's own high-availability manifest, which the autoscalers reading it need through a drain: two replicas
-# on two nodes. Its chart tolerates no taint, so the agents only
+# metrics-server's own high-availability manifest, which the autoscalers reading it need through a drain: two
+# replicas on two nodes. Its chart tolerates no taint, so the agents only
 replicas: ${agent_replica}
+tolerations:
+  - key: node.kubernetes.io/not-ready
+    operator: Exists
+    effect: NoExecute
+    tolerationSeconds: ${failover_seconds}
+  - key: node.kubernetes.io/unreachable
+    operator: Exists
+    effect: NoExecute
+    tolerationSeconds: ${failover_seconds}
 updateStrategy:
   type: RollingUpdate
   rollingUpdate:

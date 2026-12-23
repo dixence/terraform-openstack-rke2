@@ -21,6 +21,21 @@ operator:
     enabled: true
   nodeSelector:
     node-role.kubernetes.io/control-plane: "true"
+  # the chart's list, which this one replaces, and a limit on a lost server. not-ready keeps none: a joining server
+  # stays not ready until Cilium runs, which waits for this operator
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+    - key: node-role.kubernetes.io/etcd
+      operator: Exists
+    - key: node.cloudprovider.kubernetes.io/uninitialized
+      operator: Exists
+    - key: node.kubernetes.io/not-ready
+      operator: Exists
+    - key: node.kubernetes.io/unreachable
+      operator: Exists
+      effect: NoExecute
+      tolerationSeconds: ${failover_seconds}
   # Leave enough allocatable memory for the Cinder controller to share
   # a control-plane node with the Cilium operator.
   resources:

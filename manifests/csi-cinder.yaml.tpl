@@ -69,6 +69,14 @@ spec:
           tolerations:
             - key: node-role.kubernetes.io/control-plane
               effect: NoSchedule
+            - key: node.kubernetes.io/not-ready
+              operator: Exists
+              effect: NoExecute
+              tolerationSeconds: ${failover_seconds}
+            - key: node.kubernetes.io/unreachable
+              operator: Exists
+              effect: NoExecute
+              tolerationSeconds: ${failover_seconds}
         resources:
           requests:
             cpu: 25m

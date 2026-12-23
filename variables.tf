@@ -270,13 +270,23 @@ variable "agents" {
 
 variable "system_replicas" {
   type        = number
-  default     = 2
-  description = "CoreDNS and metrics-server replicas, one per agent without taints: 1 with a single such agent."
+  default     = 3
+  description = "CoreDNS replicas, one per agent without taints: 3 keep answering through two lost agents. metrics-server runs as many, two at most. A cluster with fewer such agents sets their number."
   validation {
     condition = var.system_replicas >= 1 && var.system_replicas <= sum(concat([0], [
       for a in var.agents : a.nodes_count if length(a.node_taints) == 0
     ]))
-    error_message = "system_replicas is between 1 and the number of agent nodes without taints."
+    error_message = "system_replicas (3 by default) is between 1 and the number of agent nodes without taints: set it to that number on a cluster with fewer."
+  }
+}
+
+variable "system_failover_seconds" {
+  type        = number
+  default     = 30
+  description = "Seconds CoreDNS, metrics-server, the snapshot controller, Cilium's operator and the Cinder controller stay on a node Kubernetes marked lost before another takes them. Kubernetes waits 300 for every other pod."
+  validation {
+    condition     = var.system_failover_seconds >= 0 && floor(var.system_failover_seconds) == var.system_failover_seconds
+    error_message = "system_failover_seconds is a whole number of seconds, 0 or more."
   }
 }
 

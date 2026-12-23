@@ -1,10 +1,20 @@
 --- rke2-metrics-server/values.yaml
 +++ rke2-metrics-server/values.patched.yaml
-@@ -1,9 +1,19 @@
+@@ -1,10 +1,28 @@
 -replicas: 1
+-tolerations: []
 -updateStrategy: {}
 -affinity: {}
 +replicas: <value:int>
++tolerations:
++  - key: node.kubernetes.io/not-ready
++    operator: Exists
++    effect: NoExecute
++    tolerationSeconds: <value:int>
++  - key: node.kubernetes.io/unreachable
++    operator: Exists
++    effect: NoExecute
++    tolerationSeconds: <value:int>
 +updateStrategy:
 +  type: RollingUpdate
 +  rollingUpdate:

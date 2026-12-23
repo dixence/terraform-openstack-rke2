@@ -50,18 +50,24 @@
    # resources for autoscaler pod
    resources:
      requests:
-@@ -94,14 +89,9 @@
-   # - name: some-container-name
+@@ -95,13 +90,16 @@
    #   image: some-image:latest
    #   imagePullPolicy: Always
--tolerations:
+ tolerations:
 -  - key: "node-role.kubernetes.io/control-plane"
 -    operator: "Exists"
 -    effect: "NoSchedule"
 -  - key: "node-role.kubernetes.io/etcd"
 -    operator: "Exists"
 -    effect: "NoExecute"
-+tolerations: []
++  - key: node.kubernetes.io/not-ready
++    operator: Exists
++    effect: NoExecute
++    tolerationSeconds: <value:int>
++  - key: node.kubernetes.io/unreachable
++    operator: Exists
++    effect: NoExecute
++    tolerationSeconds: <value:int>
  rollingUpdate:
    maxUnavailable: 1
 -  maxSurge: 25%

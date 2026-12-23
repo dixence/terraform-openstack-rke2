@@ -13,8 +13,17 @@ autoscaler:
   # needs on the smallest servers RKE2 supports (2 vCPU, 4 GB)
   tolerations: []
 # the agents only: a replica on a server stays a kube-dns backend until its node turns NotReady (50 s) when it dies, and
-# none answers while every server is down. One per agent (the chart's anti-affinity), so a rollout frees an agent first
-tolerations: []
+# none answers while every server is down. One per agent (the chart's anti-affinity), so a rollout frees an agent first.
+# Kubernetes waits 300 s for a pod that names neither taint, one replica short: another lost agent takes one more
+tolerations:
+  - key: node.kubernetes.io/not-ready
+    operator: Exists
+    effect: NoExecute
+    tolerationSeconds: ${failover_seconds}
+  - key: node.kubernetes.io/unreachable
+    operator: Exists
+    effect: NoExecute
+    tolerationSeconds: ${failover_seconds}
 %{ if agent_replica == 1 ~}
 # a single replica: its successor starts first, on the same agent if need be
 affinity:

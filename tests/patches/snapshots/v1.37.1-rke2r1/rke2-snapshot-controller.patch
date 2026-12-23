@@ -1,17 +1,23 @@
 --- rke2-snapshot-controller/values.yaml
 +++ rke2-snapshot-controller/values.patched.yaml
-@@ -29,13 +29,7 @@
-   resources: {}
+@@ -30,12 +30,14 @@
    nodeSelector:
      kubernetes.io/os: linux
--  tolerations:
+   tolerations:
 -    - key: "node-role.kubernetes.io/control-plane"
 -      operator: "Exists"
 -      effect: "NoSchedule"
 -    - key: "node-role.kubernetes.io/etcd"
 -      operator: "Exists"
 -      effect: "NoExecute"
-+  tolerations: []
++    - key: node.kubernetes.io/not-ready
++      operator: Exists
++      effect: NoExecute
++      tolerationSeconds: <value:int>
++    - key: node.kubernetes.io/unreachable
++      operator: Exists
++      effect: NoExecute
++      tolerationSeconds: <value:int>
    affinity: {}
    ## Ref: https://kubernetes.io/docs/tasks/run-application/configure-pdb/
    ##

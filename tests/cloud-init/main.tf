@@ -36,7 +36,7 @@ variable "servers" {
   default = 3
 }
 
-# the untainted agent nodes, which main.tf counts for CoreDNS and metrics-server
+# the untainted agent nodes: CoreDNS takes one replica on each, up to ../../variables.tf's default, metrics-server two
 variable "untainted_agents" {
   type    = number
   default = 2
@@ -203,6 +203,7 @@ locals {
     {
       "cinder-csi.yaml" = templatefile("${path.module}/../../manifests/csi-cinder.yaml.tpl", {
         operator_replica        = var.servers > 1 ? 2 : 1
+        failover_seconds        = 30
         node_plugin_tolerations = var.daemonset_tolerations
       })
       "cloud-controller-openstack.yaml" = templatefile("${path.module}/../../manifests/cloud-controller-openstack.yaml.tpl", {
@@ -210,16 +211,19 @@ locals {
       })
       "patches/rke2-cilium.yaml" = yamlencode(merge(yamldecode(templatefile("${path.module}/../../patches/rke2-cilium.yaml.tpl", {
         operator_replica = var.servers > 1 ? 2 : 1
+        failover_seconds = 30
         cluster_name     = "fixture"
         cluster_id       = 1
         kube_proxy       = false
         nodeport_cidr    = var.firewall.subnet_cidr
       })), var.cilium_values))
       "patches/rke2-coredns.yaml" = templatefile("${path.module}/../../patches/rke2-coredns.yaml.tpl", {
-        agent_replica = min(2, var.untainted_agents)
+        agent_replica    = min(3, var.untainted_agents)
+        failover_seconds = 30
       })
       "patches/rke2-metrics-server.yaml" = templatefile("${path.module}/../../patches/rke2-metrics-server.yaml.tpl", {
-        agent_replica = min(2, var.untainted_agents)
+        agent_replica    = min(2, var.untainted_agents)
+        failover_seconds = 30
       })
       "ceph-perf1-retain.yaml" = templatefile("${path.module}/../../manifests/csi-cinder-sc.yaml.tpl", {
         name          = "ceph-perf1-retain"

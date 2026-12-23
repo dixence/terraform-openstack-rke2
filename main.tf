@@ -17,6 +17,7 @@ locals {
   # the module's, which cilium_values extends (variables.tf)
   cilium_values = yamldecode(templatefile("${path.module}/patches/rke2-cilium.yaml.tpl", {
     operator_replica = local.operator_replica
+    failover_seconds = var.system_failover_seconds
     cluster_name     = var.name
     cluster_id       = var.cluster_id
     kube_proxy       = var.kube_proxy
@@ -44,11 +45,10 @@ locals {
     }))
   }
 
-  external_ip      = openstack_networking_floatingip_v2.floating_ip.address
-  internal_vip     = var.subnet_servers_vip != null ? var.subnet_servers_vip : cidrhost(var.subnet_servers_cidr, 4)
+  external_ip  = openstack_networking_floatingip_v2.floating_ip.address
+  internal_vip = var.subnet_servers_vip != null ? var.subnet_servers_vip : cidrhost(var.subnet_servers_cidr, 4)
+  # Cilium's operator and the Cinder controller, on the servers: one works, the other waits for its lease
   operator_replica = length(var.servers) > 1 ? 2 : 1
-  # CoreDNS and metrics-server, on the agents: a setting of its own, so that adding an agent leaves the servers alone
-  agent_replica = var.system_replicas
 
   agent_taint_tolerations = {
     for a in var.agents : a.name => [
@@ -186,6 +186,7 @@ module "servers" {
     {
       "cinder-csi.yaml" : templatefile("${path.module}/manifests/csi-cinder.yaml.tpl", {
         operator_replica        = local.operator_replica
+        failover_seconds        = var.system_failover_seconds
         node_plugin_tolerations = local.agent_daemonset_tolerations
       }),
       "cloud-controller-openstack.yaml" : templatefile("${path.module}/manifests/cloud-controller-openstack.yaml.tpl", {
@@ -195,12 +196,18 @@ module "servers" {
       # chart and may not repeat one of them (variables.tf)
       "patches/rke2-cilium.yaml" : yamlencode(merge(local.cilium_values, var.cilium_values)),
       "patches/rke2-coredns.yaml" : templatefile("${path.module}/patches/rke2-coredns.yaml.tpl", {
-        agent_replica = local.agent_replica
+        # a setting of its own, so that adding an agent leaves the servers alone
+        agent_replica    = var.system_replicas
+        failover_seconds = var.system_failover_seconds
       }),
       "patches/rke2-metrics-server.yaml" : templatefile("${path.module}/patches/rke2-metrics-server.yaml.tpl", {
-        agent_replica = local.agent_replica
+        # without it autoscaling waits, and no workload stops: two at most
+        agent_replica    = min(2, var.system_replicas)
+        failover_seconds = var.system_failover_seconds
       }),
-      "patches/rke2-snapshot-controller.yaml" : templatefile("${path.module}/patches/rke2-snapshot-controller.yaml.tpl", {}),
+      "patches/rke2-snapshot-controller.yaml" : templatefile("${path.module}/patches/rke2-snapshot-controller.yaml.tpl", {
+        failover_seconds = var.system_failover_seconds
+      }),
     },
     {
       for c in var.storage_classes : "${c.name}.yaml" => templatefile("${path.module}/manifests/csi-cinder-sc.yaml.tpl", {

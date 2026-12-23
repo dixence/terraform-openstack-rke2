@@ -47,12 +47,26 @@ Servers deploy none of RKE2's ingress controllers, Gateway API CRDs or
 telemetry: install your own. RuntimeClasses come from the pools
 (`runtime_classes`, `gpu.runtime_class`). Every node runs UFW with the
 security groups' rules (`rules_*`): a port your workloads open on the nodes
-needs one. Node ports answer on the agents only. CoreDNS and metrics-server run on
-the agents too, `system_replicas` of each, one per untainted agent node: a
-cluster has at least one agent without taints. CoreDNS's autoscaler and the volume snapshot
-controller run on the agents as well: the servers keep etcd, the control plane,
-the cloud controller, the Cinder controller and Cilium's operator, as RKE2 and
-the upstream charts place them.
+needs one. Node ports answer on the agents only.
+
+Each component has the copies its absence calls for. An agent is marked lost
+40 to 50 s after it stops answering.
+
+| Component | Runs on | Copies | When its node is lost |
+| --- | --- | --- | --- |
+| Cilium's agent, the Cinder node plugin | every node | one per node | nothing to replace: it serves its own node |
+| CoreDNS | agents | `system_replicas`, 3 by default, all answering | the others answer, and it moves after `system_failover_seconds`, 30 by default |
+| Cilium's operator | servers | 2, or 1 with one server, one working | the other takes over once its lease runs out, and it moves after `system_failover_seconds` if a server is free; without either, workloads keep their network, and new ones may wait for an address |
+| Cinder controller | servers | 2, or 1 with one server, one working | the other takes over once its lease runs out, and it moves after `system_failover_seconds` if a server is free; without either, attached volumes keep working, and new attachments wait |
+| Cloud controller | servers | one per server, one working | another takes over once its lease runs out; nothing to move, as every server has one |
+| metrics-server | agents | `system_replicas`, 2 at most, both answering | the other answers, and it moves after `system_failover_seconds`; without either, autoscaling waits |
+| Volume snapshot controller | agents | 1 | it moves after `system_failover_seconds`, then takes the snapshots asked for meanwhile |
+| CoreDNS's autoscaler | agents | 1 | it moves after 300 s; CoreDNS keeps its copies meanwhile |
+
+CoreDNS and metrics-server take one untainted agent per copy: a cluster has at
+least one, and sets `system_replicas` to their number when it has 1 or 2. A copy
+finds a new agent only if one is free. The servers keep etcd and the control
+plane beside the components above.
 
 ### Secrets
 

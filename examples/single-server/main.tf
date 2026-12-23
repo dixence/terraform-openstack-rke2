@@ -53,6 +53,9 @@ EOF
     }
   ]
 
+  # one agent: CoreDNS and metrics-server run one replica each
+  system_replicas = 1
+
   backup_schedule  = "0 6 1 * *" # once a month
   backup_retention = 20
 

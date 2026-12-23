@@ -52,15 +52,46 @@
    # -- The priority class to use for cilium-operator
    priorityClassName: ""
    # -- DNS policy for Cilium operator pods.
-@@ -104,6 +109,7 @@
+@@ -104,23 +109,22 @@
    # ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
    nodeSelector:
      kubernetes.io/os: linux
+-  # -- Node tolerations for cilium-operator scheduling to nodes with taints
+-  # ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
+-  # Toleration for agentNotReadyTaintKey taint is always added to cilium-operator pods.
+-  # @schema
+-  # type: [null, array]
+-  # @schema
 +    node-role.kubernetes.io/control-plane: "true"
-   # -- Node tolerations for cilium-operator scheduling to nodes with taints
-   # ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
-   # Toleration for agentNotReadyTaintKey taint is always added to cilium-operator pods.
-@@ -152,11 +158,11 @@
++  # the chart's list, which this one replaces, and a limit on a lost server. not-ready keeps none: a joining server
++  # stays not ready until Cilium runs, which waits for this operator
+   tolerations:
+-    - key: "node-role.kubernetes.io/control-plane"
+-      operator: Exists
+-    - key: "node-role.kubernetes.io/master" #deprecated
+-      operator: Exists
+-    - key: "node.kubernetes.io/not-ready"
+-      operator: Exists
+-    - key: "node.cloudprovider.kubernetes.io/uninitialized"
+-      operator: Exists
+-    - key: "node-role.kubernetes.io/etcd"
+-      operator: Exists
++    - key: node-role.kubernetes.io/control-plane
++      operator: Exists
++    - key: node-role.kubernetes.io/etcd
++      operator: Exists
++    - key: node.cloudprovider.kubernetes.io/uninitialized
++      operator: Exists
++    - key: node.kubernetes.io/not-ready
++      operator: Exists
++    - key: node.kubernetes.io/unreachable
++      operator: Exists
++      effect: NoExecute
++      tolerationSeconds: <value:int>
+   # -- Additional cilium-operator container arguments.
+   extraArgs: []
+   # -- Additional cilium-operator environment variables.
+@@ -152,11 +156,11 @@
    podAnnotations: {}
    # -- Labels to be added to cilium-operator pods
    podLabels: {}
@@ -74,7 +105,7 @@
      # @schema
      # type: [null, integer, string]
      # @schema
-@@ -173,9 +179,14 @@
+@@ -173,9 +177,14 @@
      # @schema
      # -- How are unhealthy, but running, pods counted for eviction
      unhealthyPodEvictionPolicy: null
@@ -92,7 +123,7 @@
    #   limits:
    #     cpu: 1000m
    #     memory: 1Gi
-@@ -311,7 +322,7 @@
+@@ -311,7 +320,7 @@
    #  - portmap
  
    # Otherwise rke2 hostPort does not work! Used for nginx
@@ -101,7 +132,7 @@
    # @schema
    # type: [null, string]
    # @schema
-@@ -378,4 +389,9 @@
+@@ -378,4 +387,9 @@
    enableRouteMTUForCNIChaining: false
    # -- Enable the removal of iptables rules created by the AWS CNI VPC plugin.
    iptablesRemoveAWSRules: true

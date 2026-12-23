@@ -24,6 +24,16 @@ MIN_MEMORY_LIMIT = 32 * 1024**2
 _POD = ("spec", "template", "spec")
 _AGENT_ENV = _POD + ("containers", "name=cilium-agent", "env")
 
+_LOST_NODE = [
+    {
+        "key": f"node.kubernetes.io/{taint}",
+        "operator": "Exists",
+        "effect": "NoExecute",
+        "tolerationSeconds": 30,
+    }
+    for taint in ("not-ready", "unreachable")
+]
+
 # (kind, name, path, expected) for the values rendered with helpers.RENDER_VARS.
 # "name=x" selects the list item named x; expected None only checks presence.
 EXPECTED = {
@@ -50,6 +60,23 @@ EXPECTED = {
             _POD + ("nodeSelector", "node-role.kubernetes.io/control-plane"),
             "true",
         ),
+        (
+            "Deployment",
+            "cilium-operator",
+            _POD + ("tolerations",),
+            [
+                {"key": "node-role.kubernetes.io/control-plane", "operator": "Exists"},
+                {"key": "node-role.kubernetes.io/etcd", "operator": "Exists"},
+                {
+                    "key": "node.cloudprovider.kubernetes.io/uninitialized",
+                    "operator": "Exists",
+                },
+                {"key": "node.kubernetes.io/not-ready", "operator": "Exists"},
+                _LOST_NODE[1],
+                # the chart's, always added
+                {"key": "node.cilium.io/agent-not-ready", "operator": "Exists"},
+            ],
+        ),
         ("PodDisruptionBudget", "cilium-operator", ("spec", "maxUnavailable"), 1),
     ],
     "rke2-coredns": [
@@ -60,6 +87,16 @@ EXPECTED = {
             "128Mi",
         ),
         ("ConfigMap", "rke2-coredns-rke2-coredns-autoscaler", ("data", "linear"), None),
+        # the chart's own first; the servers' taints stay out, and Kubernetes adds its 300 s for no taint named here
+        (
+            "Deployment",
+            "rke2-coredns-rke2-coredns",
+            _POD + ("tolerations",),
+            [
+                {"key": "CriticalAddonsOnly", "operator": "Exists"},
+                *_LOST_NODE,
+            ],
+        ),
         (
             "PodDisruptionBudget",
             "rke2-coredns-rke2-coredns",
@@ -69,7 +106,16 @@ EXPECTED = {
     ],
     "rke2-metrics-server": [
         ("Deployment", "rke2-metrics-server", ("spec", "replicas"), 2),
+        ("Deployment", "rke2-metrics-server", _POD + ("tolerations",), _LOST_NODE),
         ("PodDisruptionBudget", "rke2-metrics-server", ("spec", "maxUnavailable"), 1),
+    ],
+    "rke2-snapshot-controller": [
+        (
+            "Deployment",
+            "rke2-snapshot-controller",
+            _POD + ("tolerations",),
+            _LOST_NODE,
+        ),
     ],
 }
 
