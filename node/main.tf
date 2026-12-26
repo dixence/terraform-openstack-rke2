@@ -170,6 +170,7 @@ resource "openstack_compute_instance_v2" "instance" {
       try("kube-proxy-memory=${var.kube_proxy_resources.limits.memory}", ""),
     ] : limit if limit != ""])
     system_user             = var.system_user
+    ext4_volumes_script     = base64gzip(file("${path.module}/ext4-volumes.sh"))
     customize_chart_script  = base64gzip(file("${path.module}/customize-chart.sh"))
     customize_charts_script = base64gzip(file("${path.module}/customize-charts.sh"))
     kube_proxy              = var.kube_proxy

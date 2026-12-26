@@ -284,6 +284,7 @@ locals {
     control_plane_requests  = ""
     control_plane_limits    = ""
     system_user             = "ubuntu"
+    ext4_volumes_script     = base64gzip(file("${path.module}/../../node/ext4-volumes.sh"))
     customize_chart_script  = base64gzip(file("${path.module}/../../node/customize-chart.sh"))
     customize_charts_script = base64gzip(file("${path.module}/../../node/customize-charts.sh"))
     kube_proxy              = false

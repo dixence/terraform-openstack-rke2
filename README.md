@@ -68,6 +68,16 @@ least one, and sets `system_replicas` to their number when it has 1 or 2. A copy
 finds a new agent only if one is free. The servers keep etcd and the control
 plane beside the components above.
 
+### Disks
+
+Since Linux 7.0, which Ubuntu 26.04 runs, ext4 mounted with its defaults can
+write zeros over data, without an error, when it runs out of free blocks as a
+write ends ([report](https://github.com/coreos/fedora-coreos-tracker/issues/2234)).
+Nodes mount every ext4 filesystem with `dioread_lock`, which avoids it: the
+image's own, the RKE2 volume and the volumes of the pods, whatever their
+StorageClass. A node gets it when it is replaced, and data already lost does not
+come back. An image of yours with `image_prebuilt` has to do the same.
+
 ### Secrets
 
 `user_data` holds no cluster secret: keep secrets out of `manifests`,
@@ -116,7 +126,7 @@ The other way round, from several servers to one, is a new cluster.
 | `ssh_authorized_keys` | The first is the instances' keypair, tofu pushes the others over SSH: changing them replaces no node; each is one public key and its comment, without options |
 | `kubelet_config` | Replaces the KubeletConfiguration that turns graceful node shutdown on (RKE2 leaves it off) |
 | `storage_classes` | The Cinder StorageClasses; defaults to `csi-cinder-retain` (default) and `csi-cinder-delete` |
-| `image_prebuilt` | The pool's image already carries the packages: cloud-init skips them |
+| `image_prebuilt` | The pool's image already carries the packages and mounts ext4 with `dioread_lock` (Disks above): cloud-init skips both |
 | `cilium_values` | rke2-cilium values the module leaves to the chart, by top-level key (`encryption`, `hubble`...): repeating one of the module's fails the plan |
 
 ## Getting started

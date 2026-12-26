@@ -181,7 +181,11 @@ def test_sshd_shows_only_the_pinned_host_key(renders, profile):
 @pytest.mark.parametrize("profile", ["server-bootstrap", "agent"])
 def test_sshd_takes_a_post_quantum_key_exchange(renders, profile):
     """ML-KEM where the image's OpenSSH has it, sntrup761 on an older one, before sshd starts."""
-    bootcmd = yaml.safe_load(renders[profile]["rendered"])["bootcmd"][0]
+    [bootcmd] = [
+        c
+        for c in yaml.safe_load(renders[profile]["rendered"])["bootcmd"]
+        if "KexAlgorithms" in c
+    ]
     assert "kex=mlkem768x25519-sha256" in bootcmd
     assert "kex=sntrup761x25519-sha512@openssh.com" in bootcmd
     assert "/etc/ssh/sshd_config.d/10-rke2-kex.conf" in bootcmd

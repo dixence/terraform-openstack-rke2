@@ -64,6 +64,13 @@ ntp:
   enabled: true
 
 bootcmd:
+%{ if !image_prebuilt ~}
+  # Since Linux 7.0, Ubuntu 26.04's, ext4 mounted with its defaults writes zeros over data and reports nothing when it
+  # runs out of free blocks as a write ends, files deleted a moment before being enough
+  # (https://github.com/coreos/fedora-coreos-tracker/issues/2234). dioread_lock avoids it: here for the image's own
+  # filesystems before anything is installed, in mnt.mount for the rke2 volume, by ext4-volumes.service for the pods'.
+  - findmnt -rnt ext4 -O rw -o TARGET | xargs -r -n 1 mount -o remount,dioread_lock || exit 1
+%{ endif ~}
   # Post-quantum SSH key exchange, before sshd starts: ML-KEM where the image's OpenSSH has it (9.9 and later),
   # sntrup761 below (Ubuntu 22.04's 8.9), as sshd refuses a config naming an algorithm it lacks. sshd has no -Q: the
   # client, of the same OpenSSH build, lists them.
@@ -134,9 +141,28 @@ write_files:
     What=/dev/disk/by-label/rke2_data
     Where=/mnt
     Type=ext4
-    Options=defaults
+    Options=defaults${image_prebuilt ? "" : ",dioread_lock"}
     [Install]
     WantedBy=multi-user.target
+%{ if !image_prebuilt ~}
+- path: /usr/local/bin/ext4-volumes
+  permissions: "0755"
+  owner: root:root
+  encoding: gz+b64
+  content: ${ext4_volumes_script}
+- path: /etc/systemd/system/ext4-volumes.service
+  content: |
+    [Unit]
+    Description=Mounts the ext4 volumes of the node with dioread_lock
+    # before a pod's volume is mounted
+    Before=rke2-server.service rke2-agent.service
+    [Service]
+    ExecStart=/usr/local/bin/ext4-volumes
+    Restart=always
+    RestartSec=1
+    [Install]
+    WantedBy=multi-user.target
+%{ endif ~}
 - path: /etc/systemd/system/var-lib-rancher-rke2.mount
   content: |
     [Unit]
@@ -697,6 +723,9 @@ runcmd:
     printf '%s\n' 'kubelet-arg+:' "  - \"provider-id=openstack:///$(cat /var/lib/cloud/data/instance-id)\"" > /etc/rancher/rke2/config.yaml.d/99-openstack-provider-id.yaml
     chmod 0600 /etc/rancher/rke2/config.yaml.d/99-openstack-provider-id.yaml
   - systemctl daemon-reload
+%{ if !image_prebuilt ~}
+  - systemctl enable --now ext4-volumes.service || exit 1
+%{ endif ~}
   - systemctl enable mnt.mount var-lib-rancher-rke2.mount var-lib-kubelet.mount
   - systemctl start mnt.mount var-lib-rancher-rke2.mount var-lib-kubelet.mount
   - bash -c 'source /usr/local/bin/cloud-init-wait.sh && wait_for "rke2 data mounts" "mountpoint -q /mnt && mountpoint -q /var/lib/rancher/rke2 && mountpoint -q /var/lib/kubelet" 5 30' || exit 1
