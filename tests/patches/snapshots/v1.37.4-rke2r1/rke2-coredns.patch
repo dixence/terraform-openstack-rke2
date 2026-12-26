@@ -15,7 +15,7 @@
  autoscaler:
    # Enabled the cluster-proportional-autoscaler
    enabled: true
-@@ -13,13 +13,13 @@
+@@ -19,13 +19,13 @@
    # Number of nodes in the cluster per coredns replica
    nodesPerReplica: 16
    # Min size of replicaCount
@@ -32,7 +32,7 @@
    # Annotations for the coredns proportional autoscaler pods
    podAnnotations: {}
    # When true, top-level customLabels are also applied to the autoscaler Deployment/pods.
-@@ -60,14 +60,9 @@
+@@ -66,14 +66,9 @@
    # Ref: https://kubernetes.io/docs/user-guide/node-selection/
    nodeSelector:
      kubernetes.io/os: linux
@@ -50,7 +50,7 @@
    # resources for autoscaler pod
    resources:
      requests:
-@@ -95,13 +90,16 @@
+@@ -101,13 +96,16 @@
    #   image: some-image:latest
    #   imagePullPolicy: Always
  tolerations:

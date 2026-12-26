@@ -36,7 +36,7 @@ defaults for running production workload.
 | Component                  | Version                                                                                                                  |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | OpenStack                  | 2024.1 Caracal (verified), maybe older version are supported too                                                         |
-| RKE2                       | [v1.37.1+rke2r1](https://github.com/rancher/rke2/releases/tag/v1.37.1+rke2r1), the only minor supported                |
+| RKE2                       | [v1.37.4+rke2r1](https://github.com/rancher/rke2/releases/tag/v1.37.4+rke2r1), the only minor supported                |
 | OpenStack Cloud Controller | [v2.37.1](https://github.com/kubernetes/cloud-provider-openstack/releases/tag/openstack-cloud-controller-manager-2.37.1) |
 | OpenStack Cinder           | [v2.37.1](https://github.com/kubernetes/cloud-provider-openstack/releases/tag/openstack-cinder-csi-2.37.1)               |
 | Kube-vip                   | [v1.3.2](https://github.com/kube-vip/kube-vip/releases/tag/v1.3.2)                                                       |
@@ -260,7 +260,7 @@ agents = [
     system_user = "ubuntu"
 
     boot_volume_size = 40
-    rke2_version     = "v1.37.1+rke2r1"
+    rke2_version     = "v1.37.4+rke2r1"
     rke2_volume_size = 64
 
     # Optional: keep GPU workloads off other pools

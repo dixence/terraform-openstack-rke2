@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 variables {
-  rke2_version = "v1.37.1+rke2r1"
+  rke2_version = "v1.37.4+rke2r1"
 }
 
 run "agent_without_gpu" {

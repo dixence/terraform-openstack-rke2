@@ -26,7 +26,7 @@ module "rke2" {
     system_user      = "ubuntu"
     boot_volume_size = 6
 
-    rke2_version     = "v1.37.1+rke2r1"
+    rke2_version     = "v1.37.4+rke2r1"
     rke2_volume_size = 8
     # https://docs.rke2.io/install/install_options/server_config/
     rke2_config = <<EOF
@@ -48,7 +48,7 @@ EOF
       system_user      = "ubuntu"
       boot_volume_size = 6
 
-      rke2_version     = "v1.37.1+rke2r1"
+      rke2_version     = "v1.37.4+rke2r1"
       rke2_volume_size = 8
     }
   ]

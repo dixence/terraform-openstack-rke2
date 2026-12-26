@@ -1,0 +1,25 @@
+{
+  "rke2_version": "v1.37.4+rke2r1",
+  "charts": {
+    "rke2-cilium": {
+      "chart_version": "1.20.505",
+      "values_sha256": "b19afa03c9bec2d6be8f27464c6539992a410c573a8823b8b75a5e91566e8fb5",
+      "merge_status": "ok"
+    },
+    "rke2-coredns": {
+      "chart_version": "1.50.805",
+      "values_sha256": "2f8d874e7601d0c9bc9cfd04c27a2af0df2f558e1ee5a4e0a6020377b1ac5c17",
+      "merge_status": "ok"
+    },
+    "rke2-metrics-server": {
+      "chart_version": "3.14.10",
+      "values_sha256": "1bc29944e09332ad2f4e36ad1caffb825e9b1f62cb1f08128d549dc0ecdb6731",
+      "merge_status": "ok"
+    },
+    "rke2-snapshot-controller": {
+      "chart_version": "5.4.5",
+      "values_sha256": "3cd43e05e95241fde2b0529d7ae510f1e11f4b4481a4d337fc763e8be1f143ac",
+      "merge_status": "ok"
+    }
+  }
+}

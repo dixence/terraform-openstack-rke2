@@ -108,7 +108,7 @@ def tofu(*args: str) -> str:
 def render_profile(variables: Dict[str, str], state: Path) -> dict:
     """tofu outputs of the fixture: {"rendered": user_data string, "manifests": {name: content}, ...}."""
     # the version every profile renders, which the fixture requires
-    variables = {"rke2_version": "v1.37.1+rke2r1", **variables}
+    variables = {"rke2_version": "v1.37.4+rke2r1", **variables}
     var_args = [
         arg for key, value in variables.items() for arg in ("-var", f"{key}={value}")
     ]
