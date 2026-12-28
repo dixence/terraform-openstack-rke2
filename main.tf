@@ -131,6 +131,8 @@ module "servers" {
   name      = "${var.name}-${each.value.name}"
   is_server = true
   is_first  = var.servers[0].name == each.value.name
+  # add a server at the end of the list: another place changes the user_data of those after it, which replaces them
+  server_index = index(var.servers[*].name, each.value.name)
   # a single server keeps its rke2 volume across rebuilds, and starts the cluster alone every time; the first still
   # does while others are added to it
   is_persisted = length(var.servers) == 1 || (var.ff_grow_from_single_server && var.servers[0].name == each.value.name)
@@ -259,6 +261,7 @@ module "agents" {
   name         = "${var.name}-${each.value.name}"
   is_server    = false
   is_first     = false
+  server_index = 0
   is_persisted = false
   bootstrap    = false
 

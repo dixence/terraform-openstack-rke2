@@ -71,6 +71,18 @@ bootcmd:
   # filesystems before anything is installed, in mnt.mount for the rke2 volume, by ext4-volumes.service for the pods'.
   - findmnt -rnt ext4 -O rw -o TARGET | xargs -r -n 1 mount -o remount,dioread_lock || exit 1
 %{ endif ~}
+  # Ubuntu's security updates, set before their timer starts. needrestart would restart rke2 after every batch: rke2
+  # leaves its containers running, which keep the replaced files open, so it always looks out of date. The updates also
+  # wait for the end of cloud-init, whose own service they restart.
+  - |
+    mkdir -p /etc/needrestart/conf.d /etc/systemd/system/apt-daily-upgrade.service.d /etc/systemd/system/apt-daily-upgrade.timer.d
+    echo '$nrconf{override_rc}{qr(^rke2-(server|agent)\.service$)} = 0;' > /etc/needrestart/conf.d/rke2.conf
+    printf '%s\n' '[Unit]' 'After=cloud-final.service' > /etc/systemd/system/apt-daily-upgrade.service.d/50-rke2.conf
+%{ if is_server ~}
+    # an hour for each server, and none caught up at boot: a small server may run short of memory while it updates
+    printf '%s\n' '[Timer]' 'OnCalendar=' 'OnCalendar=*-*-* ${format("%02d", update_hour)}:00' 'RandomizedDelaySec=0' 'Persistent=false' > /etc/systemd/system/apt-daily-upgrade.timer.d/50-rke2.conf
+%{ endif ~}
+    systemctl daemon-reload
   # Post-quantum SSH key exchange, before sshd starts: ML-KEM where the image's OpenSSH has it (9.9 and later),
   # sntrup761 below (Ubuntu 22.04's 8.9), as sshd refuses a config naming an algorithm it lacks. sshd has no -Q: the
   # client, of the same OpenSSH build, lists them.

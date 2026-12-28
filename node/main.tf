@@ -130,6 +130,7 @@ resource "openstack_compute_instance_v2" "instance" {
     secrets_sha256     = module.secrets.sha256
     cinder_node        = module.secrets.cinder_node
     is_first           = var.is_first && count.index == 0
+    update_hour        = (6 + var.server_index) % 24
     internal_vip       = var.internal_vip
     node_ip            = openstack_networking_port_v2.port[count.index].all_fixed_ips[0]
     cluster_cidr       = var.cluster_cidr

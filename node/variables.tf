@@ -13,6 +13,11 @@ variable "is_first" {
   type = bool
 }
 
+# the server's place in the cluster's list, which gives it an hour of its own for Ubuntu's updates; 0 for an agent
+variable "server_index" {
+  type = number
+}
+
 variable "is_persisted" {
   type = bool
 }

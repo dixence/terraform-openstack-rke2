@@ -19,12 +19,14 @@ spec:
     dnsPolicy: Default
     nodeSelector:
       node-role.kubernetes.io/control-plane: "true"
+    # a limit under its heap and its binary together does not kill it: its code is evicted and read back without end
+    # from the disk etcd writes to, until rke2 loses its leases
     resources:
       requests:
         cpu: 25m
-        memory: 64Mi
+        memory: 128Mi
       limits:
-        memory: 64Mi
+        memory: 256Mi
     # cloud.conf from the server it runs on (../node/hooks.tf): without that file, it does not start
     secret:
       enabled: false

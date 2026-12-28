@@ -271,6 +271,7 @@ locals {
     rke2_volume_size        = 10
     is_server               = var.is_server
     is_first                = var.is_first || var.bootstrap
+    update_hour             = 7
     internal_vip            = "10.0.0.10"
     node_ip                 = var.node_ip
     cluster_cidr            = "10.42.0.0/16"
